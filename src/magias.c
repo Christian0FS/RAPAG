@@ -8,7 +8,7 @@ antes ela não estava criando os arquivos, mas agr está criando
 
 OBS: alterei apenas o nome, mas ta funcionando perfeitamente*/
 
-int Cr_magia()
+void Cr_magia()
 {
 
     FILE *magias = fopen("../storage/magias.txt", "a");
