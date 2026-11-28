@@ -1,25 +1,48 @@
 #include <stdlib.h>
 #include <stdio.h>
- 
-int main(){
+#include "raiz.h"
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+void terminal_iniciar(void)
+{
+#ifdef _WIN32
+    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD modo = 0;
+
+    SetConsoleOutputCP(65001); /* UTF-8 na saída */
+    SetConsoleCP(65001);       /* UTF-8 na entrada */
+    if (GetConsoleMode(h, &modo))
+        SetConsoleMode(h, modo | 0x0004); /* ENABLE_VIRTUAL_TERMINAL_PROCESSING */
+#endif
+}
+
+int main()
+{
+
+    terminal_iniciar();
+    srand((unsigned)time(NULL));
 
     int select = 0;
 
-    do{
-    printf("Sistema de Gerenciamento de RPG\n\n");
+    do
+    {
+        printf("Sistema de Gerenciamento de RPG\n\n");
 
-    printf("Menu Inicial:\n");
-    printf("[1] Cadastro de Personagem / Monstros\n");
-    printf("[2] Infor Combatente\n");
-    printf("[3] Gerenciar Partida\n");
-    printf("[4] Relatorio de Sessao\n");
-    printf("[5] Fechar Programa\n");
-    printf("Escolha > ");
-    scanf("%d", &select);
-    getchar();
+        printf("Menu Inicial:\n");
+        printf("[1] Cadastro de Personagem / Monstros\n");
+        printf("[2] Infor Combatente\n");
+        printf("[3] Gerenciar Partida\n");
+        printf("[4] Relatorio de Sessao\n");
+        printf("[5] Fechar Programa\n");
+        printf("Escolha > ");
+        scanf("%d", &select);
+        getchar();
 
-
-    switch(select){
+        switch (select)
+        {
         case 1:
             printf("Em Desenvolvimento");
             getchar();
@@ -43,12 +66,9 @@ int main(){
             printf("Pressione Enter para continuar...\n");
             getchar();
             break;
+        }
 
-    }
-
-    }while(select != 5);
-
-    
+    } while (select != 5);
 
     return 0;
 }

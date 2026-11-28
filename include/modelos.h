@@ -1,6 +1,8 @@
 #ifndef MODELOS_H
 #define MODELOS_H
 
+void terminal_iniciar(void);
+
 struct dados
 {
     char nome[30];
