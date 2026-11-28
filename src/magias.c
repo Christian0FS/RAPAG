@@ -198,3 +198,21 @@ int Cr_magia()
     free(magics);
     fclose(magias);
 }
+
+void Re_magia(){
+
+    FILE *magia = fopen("magias.txt", "r");
+
+    if(magia == NULL){
+        printf("Erro ao abrir o arquivo");
+        exit(1);
+    }
+
+    char linha[500];
+    while(fgets(linha, sizeof(linha), magia) != NULL){
+        printf("%s", linha);
+    }
+
+    fclose(magia);
+
+}
