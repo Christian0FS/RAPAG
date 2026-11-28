@@ -3,6 +3,6 @@
 
 void Cr_magia();
 
-
+void Re_magia();
 
 #endif
