@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include "../include/modelos.h"
 #include "../include/magias.h"
+#include "../include/itens.h"
  
 int main(){
 
@@ -201,12 +202,84 @@ int main(){
                     }
 
                     
-                    Cr_magia(qtd, &magics);
+                    Cr_magia(qtd, magics);
                     free(magics);
                     break;
                 }
-                case 2:
+                case 2:{
+                    int qtd = 0;
+
+                    printf("\n--- Criacao de Itens ---\n");
+                    printf("Informe quantos itens deseja cadastrar:\n");
+                    scanf("%d", &qtd);
+                    getchar();
+
+                    struct objetos *iten;
+
+                    iten = (struct objetos*) calloc(qtd, sizeof(struct objetos));
+
+                    if(iten == NULL){
+                        printf("Erro ao alocar memoria");
+                        exit(1);
+                    }
+
+                    int i;
+
+                    for(i = 0; i < qtd; i++){
+                        printf("\n--- Iten %d ---\n", i + 1);
+
+                        printf("Nome: ");
+                        fgets(iten[i].nome, sizeof(iten[i].nome), stdin);
+
+                        printf("\nInforme o tipo do Iten:\n");
+                        printf("[1] Arma\n");
+                        printf("[2] Protecao\n");
+                        printf("[3] Acessorio\n");
+                        printf("[4] Paranormal\n");
+                        printf(">");
+                        scanf("%d", &iten[i].tipo);
+                        getchar();
+
+                        printf("\nVerifique as Infos do Iten:\n");
+                        printf("Nome: %s\n", iten[i].nome);
+                        switch (iten[i].tipo){
+                            case 1:
+                                printf("Tipo: Arma\n");
+                                break;
+                            case 2:
+                                printf("Tipo: Protecao\n");
+                                break;
+                            case 3:
+                                printf("Tipo: Acessorio\n");
+                                break;
+                            case 4:
+                                printf("Tipo: Paranormal\n");
+                                break;
+                        }
+
+                        int select = 0;
+                        printf("As informacoes dos itens esta correto?\n");
+                        printf("[1] sim\n");
+                        printf("[2] Nao\n");
+                        scanf("%d", &select);
+                        getchar();
+
+                        switch (select){
+                        case 1:
+                            printf("Salvando em storage/itens.txt\n");
+                            break;
+                        case 2:
+                            printf("Cadastro cancelado para este iten. Digite novamente.\n");
+                            i--;
+                            break;  
+                        }
+                    }
+
+
+                    Cr_iten(qtd, iten);
+                    free(iten);
                     break;
+                }
             }
 
             break;
@@ -229,7 +302,7 @@ int main(){
             getchar();
             break;
 
-    }
+        }
 
     }while(select != 5);
 
