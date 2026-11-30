@@ -3,6 +3,6 @@
 
 void Cr_magia(int qtd, struct dados *magics);
 
-void Re_magia();
+int Re_magia(int max_magias, struct dados *magics);
 
 #endif

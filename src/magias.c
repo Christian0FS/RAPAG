@@ -32,20 +32,26 @@ void Cr_magia(int qtd, struct dados *magics){
     fclose(magias);
 }
 
-void Re_magia(){
+int Re_magia(int max_magias, struct dados *magics) {
+    FILE *magia = fopen("../storage/magias.txt", "r");
 
-    FILE *magia = fopen("magias.txt", "r");
-
-    if(magia == NULL){
-        printf("Erro ao abrir o arquivo");
-        exit(1);
+    if (magia == NULL) {
+        perror("Erro ao abrir o arquivo");
+        return 0;
     }
 
-    char linha[500];
-    while(fgets(linha, sizeof(linha), magia) != NULL){
-        printf("%s", linha);
+    int qtd = 0;
+    while (qtd < max_magias &&
+           fscanf(magia, " %99[^,],%d,%d,%d,%d,%d",
+                  magics[qtd].nome,
+                  &magics[qtd].tipo,
+                  &magics[qtd].circulo,
+                  &magics[qtd].conjuracao,
+                  &magics[qtd].alvo,
+                  &magics[qtd].efeito) == 6) {
+        qtd++;
     }
 
     fclose(magia);
-
+    return qtd;
 }
