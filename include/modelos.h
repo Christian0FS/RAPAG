@@ -13,6 +13,6 @@ struct dados{
 struct objetos{
     char nome[30];
     int tipo;
-}
+};
 
 #endif
