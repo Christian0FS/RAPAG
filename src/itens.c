@@ -24,3 +24,24 @@ void Cr_iten(int qtd, struct objetos *iten){
 
     fclose(itens);
 }
+
+int Re_itens(int Max_itens, struct objetos *itens){
+
+    FILE *iten = fopen("../storage/itens.txt", "r");
+
+    if (iten == NULL) {
+        perror("Erro ao abrir o arquivo");
+        return 0;
+    }
+
+    int qtd = 0;
+    while (qtd < Max_itens &&
+           fscanf(iten, " %99[^,],%d,%d,%d,%d,%d",
+                  itens[qtd].nome,
+                  &itens[qtd].tipo) == 6){
+        qtd++;
+    }
+
+    fclose(iten);
+    return qtd;
+}
