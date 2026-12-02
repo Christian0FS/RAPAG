@@ -5,6 +5,22 @@
 
 void terminal_iniciar(void);
 
+struct Personagem
+{
+    char nome[50];
+    char linha_magia[500];
+    int qtd_magias;
+    int vivo;
+};
+
+struct Monstro
+{
+    char nome[50];
+    char linha_magia[500];
+    int qtd_magias;
+    int vivo;
+};
+
 struct dados
 {
     char nome[30];
@@ -107,6 +123,7 @@ struct TurnoCombate
     int codigo_alvo;
     int valor_dado;
     int tipo_dado;
+    int efeito;
     int dano_total;
     int pv_final_atacante;
     int pv_final_alvo;

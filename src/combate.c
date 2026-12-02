@@ -2,6 +2,7 @@
 
 #define MAX_CATALOGO_MAGIAS 100
 #define MAX_CATALOGO_ITENS 100
+#define MAX_DADOS_EFEITO 100
 
 static struct dados catalogo_magias[MAX_CATALOGO_MAGIAS];
 static struct objetos catalogo_itens[MAX_CATALOGO_ITENS];
@@ -81,75 +82,94 @@ void turno_catalogo_itens(const struct objetos *itens, int qtd)
 }
 
 /* d6: dano direto. d20: 1 erra; acerto >=10; natural 20 dobra o resultado do dado. */
+static int combate_resultado_dado(int valor_dado, int tipo_dado)
+{
+    if (tipo_dado == DADO_D20)
+    {
+        if (valor_dado == 1 || valor_dado < 10)
+            return 0;
+        if (valor_dado == 20)
+            return 40;
+        return valor_dado;
+    }
+    return tipo_dado == DADO_D6 ? valor_dado : -1;
+}
+
+static int combate_base_efeito(int dano_base, int valor_base)
+{
+    if (dano_base != 0)
+        return dano_base > 0 ? dano_base : 0;
+    return valor_base > 0 ? valor_base : 0;
+}
+
+static int combate_quantidade_efeito(int valor_dado, int tipo_dado,
+                                     int base, int lados_extra, int qtd_extra)
+{
+    int ataque = combate_resultado_dado(valor_dado, tipo_dado);
+    int quantidade;
+    int i;
+
+    if (ataque < 0 || (tipo_dado == DADO_D20 && ataque == 0))
+        return 0;
+
+    quantidade = efeito_quantidade(base, tipo_dado, ataque);
+    if (lados_extra <= 0)
+        return quantidade;
+    if (!dado_valido(lados_extra))
+        return -1;
+    if (qtd_extra <= 0)
+        qtd_extra = 1;
+    if (qtd_extra > MAX_DADOS_EFEITO)
+        return -1;
+
+    for (i = 0; i < qtd_extra; i++)
+        quantidade += dado_rolar(lados_extra);
+    return quantidade;
+}
+
 int calcular_dano_basico(int tipo_dado)
 {
-    int dado;
+    int valor_dado;
 
     if (tipo_dado != DADO_D6 && tipo_dado != DADO_D20)
         return -1;
-
-    dado = dado_rolar(tipo_dado);
-    if (dado <= 0)
+    valor_dado = dado_rolar(tipo_dado);
+    if (valor_dado <= 0)
         return -1;
-    if (tipo_dado == DADO_D20)
-    {
-        if (dado == 1)
-            return 0;
-        if (dado == 20)
-            return 40;
-        if (dado >= 10)
-            return dado;
-        return 0;
-    }
-    return dado;
+    return combate_resultado_dado(valor_dado, tipo_dado);
 }
 
 /* Magia/item: dano do dado pela mesma regra, somado ao dano_base. */
 int calcular_dano_magia(const struct dados *magia, int tipo_dado)
 {
-    int dado;
-    int dano;
+    int valor_dado;
 
     if (magia == NULL)
         return -1;
-    dado = calcular_dano_basico(tipo_dado);
-    if (dado <= 0)
-        return dado;
-
-    dano = dado + (magia->dano_base > 0 ? magia->dano_base : 0);
-    return dano;
+    if (tipo_dado != DADO_D6 && tipo_dado != DADO_D20)
+        return -1;
+    valor_dado = dado_rolar(tipo_dado);
+    return combate_quantidade_efeito(
+        valor_dado, tipo_dado,
+        combate_base_efeito(magia->dano_base, magia->valor_base),
+        magia->dado_dano > 0 ? magia->dado_dano : magia->dado,
+        magia->qtd_dados);
 }
 
 int calcular_dano_item(const struct objetos *item, int tipo_dado)
 {
-    int dado;
-    int dano;
+    int valor_dado;
 
     if (item == NULL)
         return -1;
-    dado = calcular_dano_basico(tipo_dado);
-    if (dado <= 0)
-        return dado;
-
-    dano = dado + (item->dano_base > 0 ? item->dano_base : 0);
-    return dano;
-}
-
-static int combate_dano_com_resultado(int valor_dado, int tipo_dado, int dano_base)
-{
-    if (tipo_dado == DADO_D20)
-    {
-        if (valor_dado == 1)
-            return 0;
-        if (valor_dado == 20)
-            return 40 + (dano_base > 0 ? dano_base : 0);
-        if (valor_dado >= 10)
-            return valor_dado + (dano_base > 0 ? dano_base : 0);
-        return 0;
-    }
-    if (tipo_dado == DADO_D6)
-        return valor_dado + (dano_base > 0 ? dano_base : 0);
-    return 0;
+    if (tipo_dado != DADO_D6 && tipo_dado != DADO_D20)
+        return -1;
+    valor_dado = dado_rolar(tipo_dado);
+    return combate_quantidade_efeito(
+        valor_dado, tipo_dado,
+        combate_base_efeito(item->dano_base, item->valor_base),
+        item->dado_dano > 0 ? item->dado_dano : item->dado,
+        1);
 }
 
 int turno_registrar(struct HistoricoTurnos *h, struct Combatente *cs, int n,
@@ -162,8 +182,12 @@ int turno_registrar(struct HistoricoTurnos *h, struct Combatente *cs, int n,
     const struct dados *magia = NULL;
     const struct objetos *item = NULL;
     int valor_dado;
-    int dano = 0;
-    int cura = 0;
+    int efeito = EFEITO_DANO;
+    int quantidade = 0;
+    int base = 0;
+    int lados_extra = 0;
+    int qtd_extra = 0;
+    struct ResultadoEfeito resultado;
     int pv_antes_atacante;
     int pv_antes_alvo;
 
@@ -192,6 +216,14 @@ int turno_registrar(struct HistoricoTurnos *h, struct Combatente *cs, int n,
         printf("%sAtacante e alvo precisam ter PV maior que zero.%s\n", COR_VERMELHO, COR_RESET);
         return 0;
     }
+    if (c_atacante->pv_max <= 0 || c_alvo->pv_max <= 0 ||
+        c_atacante->pv_atual > c_atacante->pv_max ||
+        c_alvo->pv_atual > c_alvo->pv_max)
+    {
+        printf("%sOs PV atuais/maximos do atacante e do alvo sao invalidos.%s\n",
+               COR_VERMELHO, COR_RESET);
+        return 0;
+    }
 
     if (origem == ORIGEM_MAGIA)
     {
@@ -206,6 +238,11 @@ int turno_registrar(struct HistoricoTurnos *h, struct Combatente *cs, int n,
             return 0;
         }
         magia = &catalogo_magias[codigo_origem];
+        if (!efeito_valido(magia->efeito))
+        {
+            printf("%sA magia possui um efeito invalido.%s\n", COR_VERMELHO, COR_RESET);
+            return 0;
+        }
         if (magia->alvo == 2)
         {
             printf("%sMagia com alvo \"Um objeto\" nao pode ser usada contra combatentes.%s\n",
@@ -217,6 +254,10 @@ int turno_registrar(struct HistoricoTurnos *h, struct Combatente *cs, int n,
             printf("%sUm atacante nao pode atacar a si mesmo.%s\n", COR_VERMELHO, COR_RESET);
             return 0;
         }
+        efeito = magia->efeito;
+        base = combate_base_efeito(magia->dano_base, magia->valor_base);
+        lados_extra = magia->dado_dano > 0 ? magia->dado_dano : magia->dado;
+        qtd_extra = magia->qtd_dados;
     }
     else if (origem == ORIGEM_ITEM)
     {
@@ -231,15 +272,27 @@ int turno_registrar(struct HistoricoTurnos *h, struct Combatente *cs, int n,
             return 0;
         }
         item = &catalogo_itens[codigo_origem];
-        if ((item->tipo != ITEM_ARMA && item->tipo != ITEM_PARANORMAL) || item->dano_base <= 0)
+        efeito = item_efeito(item);
+        if (!efeito_valido(efeito))
         {
-            printf("%sEsse item nao causa dano e nao pode ser usado como ataque.%s\n",
+            printf("%sO item nao possui um efeito utilizavel.%s\n",
                    COR_VERMELHO, COR_RESET);
             return 0;
         }
-        if (atacante == alvo)
+        base = combate_base_efeito(item->dano_base, item->valor_base);
+        lados_extra = item->dado_dano > 0 ? item->dado_dano : item->dado;
+        qtd_extra = 1;
+        if (efeito == EFEITO_DANO &&
+            ((item->tipo != ITEM_ARMA && item->tipo != ITEM_PARANORMAL) || base <= 0))
         {
-            printf("%sUm atacante nao pode atacar a si mesmo.%s\n", COR_VERMELHO, COR_RESET);
+            printf("%sPara causar dano, o item precisa ser arma/paranormal e ter dano_base maior que zero.%s\n",
+                   COR_VERMELHO, COR_RESET);
+            return 0;
+        }
+        if (efeito != EFEITO_CURA && atacante == alvo)
+        {
+            printf("%sEsse efeito nao pode ser aplicado ao proprio atacante.%s\n",
+                   COR_VERMELHO, COR_RESET);
             return 0;
         }
     }
@@ -254,49 +307,34 @@ int turno_registrar(struct HistoricoTurnos *h, struct Combatente *cs, int n,
         return 0;
     }
 
+    if (lados_extra > 0 && !dado_valido(lados_extra))
+    {
+        printf("%sDado de efeito invalido no cadastro.%s\n", COR_VERMELHO, COR_RESET);
+        return 0;
+    }
+
     pv_antes_atacante = c_atacante->pv_atual;
     pv_antes_alvo = c_alvo->pv_atual;
     valor_dado = dado_rolar(tipo_dado);
 
-    if (origem == ORIGEM_MAGIA)
+    if (origem == ORIGEM_BASICO)
     {
-        if (magia->efeito == EFEITO_DANO)
-        {
-            dano = combate_dano_com_resultado(valor_dado, tipo_dado,
-                                              magia->dano_base);
-        }
-        else if (magia->efeito == EFEITO_CURA)
-        {
-            if (tipo_dado == DADO_D20 && valor_dado == 1)
-                cura = 0;
-            else
-            {
-                cura = valor_dado + (magia->dano_base > 0 ? magia->dano_base : 0);
-                if (tipo_dado == DADO_D20 && valor_dado == 20)
-                    cura = (valor_dado * 2) + (magia->dano_base > 0 ? magia->dano_base : 0);
-            }
-        }
-        else
-        {
-            dano = 0;
-        }
-    }
-    else if (origem == ORIGEM_ITEM)
-    {
-        dano = combate_dano_com_resultado(valor_dado, tipo_dado,
-                                          item->dano_base);
+        quantidade = combate_resultado_dado(valor_dado, tipo_dado);
     }
     else
     {
-        dano = combate_dano_com_resultado(valor_dado, tipo_dado, 0);
+        quantidade = combate_quantidade_efeito(valor_dado, tipo_dado,
+                                               base, lados_extra, qtd_extra);
+        if (quantidade < 0)
+        {
+            printf("%sNao foi possivel calcular o efeito cadastrado.%s\n",
+                   COR_VERMELHO, COR_RESET);
+            return 0;
+        }
     }
 
-    if (dano > 0)
-        c_alvo->pv_atual = combate_aplicar_limite(c_alvo->pv_atual - dano, c_alvo->pv_max);
-    if (cura > 0)
-    {
-        c_alvo->pv_atual = combate_aplicar_limite(c_alvo->pv_atual + cura, c_alvo->pv_max);
-    }
+    resultado = efeito_aplicar(efeito, quantidade,
+                               &c_alvo->pv_atual, c_alvo->pv_max);
 
     turno = &h->turnos[h->qtd];
     turno->codigo_turno = h->proximo_codigo;
@@ -306,18 +344,22 @@ int turno_registrar(struct HistoricoTurnos *h, struct Combatente *cs, int n,
     turno->codigo_alvo = alvo;
     turno->valor_dado = valor_dado;
     turno->tipo_dado = tipo_dado;
-    turno->dano_total = dano;
+    turno->efeito = efeito;
+    turno->dano_total = resultado.dano;
     turno->pv_final_atacante = c_atacante->pv_atual;
     turno->pv_final_alvo = c_alvo->pv_atual;
     turno->status = TURNO_ATIVO;
     turno->origem_dano = origem;
     turno->codigo_origem = origem == ORIGEM_BASICO ? -1 : codigo_origem;
-    turno->cura_total = cura;
+    turno->cura_total = resultado.cura;
     turno->pv_antes_atacante = pv_antes_atacante;
     turno->pv_antes_alvo = pv_antes_alvo;
 
     h->qtd++;
     h->proximo_codigo++;
+    if (resultado.sem_pv)
+        printf("%sEfeito %s registrado; nao altera PV.%s\n",
+               COR_CIANO, efeito_nome(efeito), COR_RESET);
     return turno->codigo_turno;
 }
 
@@ -447,10 +489,13 @@ void turno_listar(const struct HistoricoTurnos *h, int codigo_partida)
                turno_origem_nome(t->origem_dano),
                t->tipo_dado,
                t->valor_dado);
+        printf(" | Efeito %s", efeito_nome(t->efeito));
         if (t->cura_total > 0)
             printf(" | Cura %d", t->cura_total);
-        else
+        else if (t->dano_total > 0 || t->efeito == EFEITO_DANO)
             printf(" | Dano %d", t->dano_total);
+        else
+            printf(" | Sem alteracao de PV");
         printf(" | PV atacante %s%d%s | PV alvo %s%d%s | %s",
                t->pv_final_atacante < 0 ? COR_VERMELHO : COR_VERDE,
                t->pv_final_atacante,
@@ -519,7 +564,7 @@ void turno_relatorio_txt(const struct HistoricoTurnos *h, const char *arquivo)
     }
 
     fprintf(fp, "codigo;partida;data_hora;atacante;alvo;origem;codigo_origem;"
-                "tipo_dado;dado;dano;cura;pv_atacante;pv_alvo;status\n");
+                "tipo_dado;dado;efeito;dano;cura;pv_atacante;pv_alvo;status\n");
     for (i = 0; i < h->qtd; i++)
     {
         const struct TurnoCombate *t = &h->turnos[i];
@@ -529,11 +574,12 @@ void turno_relatorio_txt(const struct HistoricoTurnos *h, const char *arquivo)
         else
             snprintf(data, sizeof(data), "indisponivel");
 
-        fprintf(fp, "%d;%d;%s;%d;%d;%s;%d;%d;%d;%d;%d;%d;%d;%s\n",
+        fprintf(fp, "%d;%d;%s;%d;%d;%s;%d;%d;%d;%d;%d;%d;%d;%d;%s\n",
                 t->codigo_turno, t->codigo_partida, data,
                 t->codigo_atacante, t->codigo_alvo,
                 turno_origem_nome(t->origem_dano), t->codigo_origem,
-                t->tipo_dado, t->valor_dado, t->dano_total, t->cura_total,
+                t->tipo_dado, t->valor_dado, t->efeito,
+                t->dano_total, t->cura_total,
                 t->pv_final_atacante, t->pv_final_alvo,
                 turno_status_nome(t->status));
     }

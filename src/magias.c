@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "../include/modelos.h"
 #include "../include/magias.h"
 
@@ -92,4 +93,61 @@ void Re_magia()
     }
 
     fclose(magia);
+}
+
+int magias_carregar(struct dados *magias, int capacidade, const char *arquivo)
+{
+    FILE *fp;
+    char linha[500];
+    int qtd = 0;
+
+    if (magias == NULL || capacidade <= 0 || arquivo == NULL)
+        return -1;
+
+    fp = fopen(arquivo, "r");
+    if (fp == NULL)
+        return -1;
+
+    while (fgets(linha, sizeof(linha), fp) != NULL)
+    {
+        struct dados magia;
+        int campos;
+
+        memset(&magia, 0, sizeof(magia));
+        campos = sscanf(linha, "%29[^,],%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                        magia.nome,
+                        &magia.tipo,
+                        &magia.circulo,
+                        &magia.conjuracao,
+                        &magia.alvo,
+                        &magia.efeito,
+                        &magia.valor_base,
+                        &magia.dado,
+                        &magia.dano_base,
+                        &magia.dado_dano,
+                        &magia.qtd_dados);
+
+        if (campos < 8)
+        {
+            printf("%sLinha invalida ignorada em %s.%s\n",
+                   COR_AMARELO, arquivo, COR_RESET);
+            continue;
+        }
+        if (qtd >= capacidade)
+        {
+            printf("%sLimite de %d magias atingido; as demais foram ignoradas.%s\n",
+                   COR_AMARELO, capacidade, COR_RESET);
+            break;
+        }
+        magia.nome[strcspn(magia.nome, "\r\n")] = '\0';
+        magias[qtd++] = magia;
+    }
+
+    if (ferror(fp))
+    {
+        fclose(fp);
+        return -1;
+    }
+    fclose(fp);
+    return qtd;
 }

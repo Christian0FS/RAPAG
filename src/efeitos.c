@@ -30,6 +30,9 @@ const char *efeito_nome(int efeito)
 
 int item_efeito(const struct objetos *item)
 {
+    if (item == NULL)
+        return 0;
+
     if (efeito_valido(item->efeito))
         return item->efeito;
 
@@ -56,7 +59,19 @@ struct ResultadoEfeito efeito_aplicar(int efeito, int quantidade,
                                       int *pv_alvo, int pv_max)
 {
     struct ResultadoEfeito r = {0, 0, 0};
-    int antes = *pv_alvo;
+    int antes;
+
+    if (pv_alvo == NULL || pv_max < 0)
+    {
+        r.sem_pv = 1;
+        return r;
+    }
+
+    if (*pv_alvo < 0)
+        *pv_alvo = 0;
+    if (*pv_alvo > pv_max)
+        *pv_alvo = pv_max;
+    antes = *pv_alvo;
 
     if (quantidade < 0)
         quantidade = 0;

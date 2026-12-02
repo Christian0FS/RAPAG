@@ -49,12 +49,194 @@ int ler_int(const char *msg, int min, int max)
     {
         printf("%s", msg);
         if (scanf("%d", &v) == 1 && v >= min && v <= max)
+        {
+            while (getchar() != '\n')
+            {
+            }
             return v;
+        }
         while (getchar() != '\n')
         {
         }
         printf("Valor invalido (%d a %d).\n", min, max);
     }
+}
+
+static void ler_nome(const char *mensagem, char *destino, size_t capacidade)
+{
+    for (;;)
+    {
+        printf("%s", mensagem);
+        if (fgets(destino, (int)capacidade, stdin) == NULL)
+        {
+            destino[0] = '\0';
+            return;
+        }
+        destino[strcspn(destino, "\r\n")] = '\0';
+        if (destino[0] != '\0')
+            return;
+        printf("O nome nao pode ficar vazio.\n");
+    }
+}
+
+static void combate_jogar(void)
+{
+    struct Combatente cs[2] = {0};
+    struct dados magias[MAX_MAGIAS_COMBATENTE] = {0};
+    struct objetos itens[MAX_ITENS_COMBATENTE] = {0};
+    struct HistoricoTurnos historico = {0};
+    int qtd_magias;
+    int qtd_itens;
+    int codigo_partida;
+    int acao;
+    int dado;
+    int registrado;
+    char arquivo_dados[80];
+    char arquivo_relatorio[80];
+
+    qtd_magias = magias_carregar(magias, MAX_MAGIAS_COMBATENTE, "storage/magias.txt");
+    if (qtd_magias < 0)
+    {
+        printf("%sNao foi possivel ler storage/magias.txt; a luta tera apenas ataques basicos.%s\n",
+               COR_AMARELO, COR_RESET);
+        qtd_magias = 0;
+    }
+
+    qtd_itens = itens_carregar(itens, MAX_ITENS_COMBATENTE, "storage/itens.txt");
+    if (qtd_itens < 0)
+    {
+        printf("%sNao foi possivel ler storage/itens.txt; a luta tera apenas ataques basicos.%s\n",
+               COR_AMARELO, COR_RESET);
+        qtd_itens = 0;
+    }
+
+    turno_catalogo_magias(magias, qtd_magias);
+    turno_catalogo_itens(itens, qtd_itens);
+
+    printf("\n%s=== Nova luta ===%s\n", COR_NEGRITO COR_CIANO, COR_RESET);
+    printf("As magias e os itens cadastrados ficam disponiveis para o jogador nesta luta.\n");
+    codigo_partida = ler_int("Codigo da partida (1-999999): ", 1, 999999);
+    ler_nome("Nome do personagem: ", cs[0].nome, sizeof(cs[0].nome));
+    cs[0].codigo = 1;
+    cs[0].tipo = COMBATENTE_JOGADOR;
+    cs[0].pv_max = ler_int("PV maximos do personagem (1-999999): ", 1, 999999);
+    cs[0].pv_atual = cs[0].pv_max;
+
+    ler_nome("Nome do monstro: ", cs[1].nome, sizeof(cs[1].nome));
+    cs[1].codigo = 2;
+    cs[1].tipo = COMBATENTE_MONSTRO;
+    cs[1].pv_max = ler_int("PV maximos do monstro (1-999999): ", 1, 999999);
+    cs[1].pv_atual = cs[1].pv_max;
+
+    cs[0].qtd_magias = qtd_magias;
+    cs[0].qtd_itens = qtd_itens;
+    for (acao = 0; acao < qtd_magias; acao++)
+        cs[0].magias[acao] = acao;
+    for (acao = 0; acao < qtd_itens; acao++)
+        cs[0].itens[acao] = acao;
+
+    historico.proximo_codigo = 1;
+    while (cs[0].pv_atual > 0 && cs[1].pv_atual > 0)
+    {
+        printf("\n%s%s: %d/%d PV | %s%s: %d/%d PV%s\n",
+               COR_VERDE, cs[0].nome, cs[0].pv_atual, cs[0].pv_max,
+               COR_VERMELHO, cs[1].nome, cs[1].pv_atual, cs[1].pv_max,
+               COR_RESET);
+        printf("[1] Ataque basico\n");
+        printf("[2] Usar magia (%d disponiveis)\n", qtd_magias);
+        printf("[3] Usar item (%d disponiveis)\n", qtd_itens);
+        printf("[4] Encerrar luta\n");
+        acao = ler_int("Acao > ", 1, 4);
+        if (acao == 4)
+            break;
+
+        dado = ler_int("Dado de ataque [1] d6 [2] d20 > ", 1, 2);
+        dado = dado == 1 ? DADO_D6 : DADO_D20;
+
+        if (acao == 1)
+        {
+            registrado = turno_registrar(&historico, cs, 2, codigo_partida,
+                                         cs[0].codigo, cs[1].codigo,
+                                         ORIGEM_BASICO, -1, dado);
+        }
+        else if (acao == 2)
+        {
+            int indice;
+            int alvo;
+
+            if (qtd_magias == 0)
+            {
+                printf("%sNenhuma magia cadastrada. Cadastre em Opcao 2 do menu.%s\n",
+                       COR_AMARELO, COR_RESET);
+                continue;
+            }
+            printf("\nMagias:\n");
+            for (indice = 0; indice < qtd_magias; indice++)
+                printf("[%d] %s — %s\n", indice + 1, magias[indice].nome,
+                       efeito_nome(magias[indice].efeito));
+            indice = ler_int("Escolha a magia > ", 1, qtd_magias) - 1;
+            alvo = magias[indice].efeito == EFEITO_CURA ? cs[0].codigo : cs[1].codigo;
+            registrado = turno_registrar(&historico, cs, 2, codigo_partida,
+                                         cs[0].codigo, alvo, ORIGEM_MAGIA,
+                                         indice, dado);
+        }
+        else
+        {
+            int indice;
+            int alvo;
+
+            if (qtd_itens == 0)
+            {
+                printf("%sNenhum item cadastrado. Cadastre em Opcao 2 do menu.%s\n",
+                       COR_AMARELO, COR_RESET);
+                continue;
+            }
+            printf("\nItens:\n");
+            for (indice = 0; indice < qtd_itens; indice++)
+                printf("[%d] %s — %s\n", indice + 1, itens[indice].nome,
+                       efeito_nome(item_efeito(&itens[indice])));
+            indice = ler_int("Escolha o item > ", 1, qtd_itens) - 1;
+            alvo = item_efeito(&itens[indice]) == EFEITO_CURA
+                       ? cs[0].codigo
+                       : cs[1].codigo;
+            registrado = turno_registrar(&historico, cs, 2, codigo_partida,
+                                         cs[0].codigo, alvo, ORIGEM_ITEM,
+                                         indice, dado);
+        }
+
+        if (registrado == 0)
+            continue;
+        turno_listar(&historico, codigo_partida);
+
+        if (cs[0].pv_atual > 0 && cs[1].pv_atual > 0)
+        {
+            printf("\n%s ataca!\n", cs[1].nome);
+            turno_registrar(&historico, cs, 2, codigo_partida,
+                            cs[1].codigo, cs[0].codigo,
+                            ORIGEM_BASICO, -1, DADO_D6);
+            turno_listar(&historico, codigo_partida);
+        }
+    }
+
+    if (cs[0].pv_atual <= 0)
+        printf("\n%s%s foi derrotado.%s\n", COR_VERMELHO, cs[0].nome, COR_RESET);
+    else if (cs[1].pv_atual <= 0)
+        printf("\n%sVitoria! %s derrotou %s.%s\n",
+               COR_VERDE, cs[0].nome, cs[1].nome, COR_RESET);
+    else
+        printf("\nLuta encerrada pelo jogador.\n");
+
+    snprintf(arquivo_dados, sizeof(arquivo_dados),
+             "storage/turnos_%d.dat", codigo_partida);
+    snprintf(arquivo_relatorio, sizeof(arquivo_relatorio),
+             "storage/turnos_%d.txt", codigo_partida);
+    if (!turno_salvar(&historico, arquivo_dados))
+        printf("%sNao foi possivel salvar %s.%s\n",
+               COR_VERMELHO, arquivo_dados, COR_RESET);
+    else
+        printf("%sHistorico salvo em %s.%s\n",
+               COR_VERDE, arquivo_dados, COR_RESET);
+    turno_relatorio_txt(&historico, arquivo_relatorio);
 }
 
 int main()
@@ -127,6 +309,7 @@ int main()
 
                     printf("Nome: ");
                     fgets(magics[i].nome, sizeof(magics[i].nome), stdin);
+                    magics[i].nome[strcspn(magics[i].nome, "\r\n")] = '\0';
 
                     printf("\nInforme o tipo da Magia:\n");
                     printf("[1] Sangue\n");
@@ -310,6 +493,7 @@ int main()
 
                     printf("Nome: ");
                     fgets(iten[i].nome, sizeof(iten[i].nome), stdin);
+                    iten[i].nome[strcspn(iten[i].nome, "\r\n")] = '\0';
 
                     printf("\nInforme o tipo do Iten:\n");
                     printf("[1] Arma\n");
@@ -412,7 +596,7 @@ int main()
             printf("Em Desenvolvimento");
             break;
         case 4:
-
+            combate_jogar();
             break;
         case 5:
             printf("Em Desenvolvimento");

@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "../include/modelos.h"
 #include "../include/itens.h"
 
@@ -75,4 +76,57 @@ void Re_iten(void)
     }
 
     fclose(itens);
+}
+
+int itens_carregar(struct objetos *itens, int capacidade, const char *arquivo)
+{
+    FILE *fp;
+    char linha[500];
+    int qtd = 0;
+
+    if (itens == NULL || capacidade <= 0 || arquivo == NULL)
+        return -1;
+
+    fp = fopen(arquivo, "r");
+    if (fp == NULL)
+        return -1;
+
+    while (fgets(linha, sizeof(linha), fp) != NULL)
+    {
+        struct objetos item;
+        int campos;
+
+        memset(&item, 0, sizeof(item));
+        campos = sscanf(linha, "%29[^,],%d,%d,%d,%d,%d,%d",
+                        item.nome,
+                        &item.tipo,
+                        &item.efeito,
+                        &item.valor_base,
+                        &item.dado,
+                        &item.dano_base,
+                        &item.dado_dano);
+
+        if (campos < 5)
+        {
+            printf("%sLinha invalida ignorada em %s.%s\n",
+                   COR_AMARELO, arquivo, COR_RESET);
+            continue;
+        }
+        if (qtd >= capacidade)
+        {
+            printf("%sLimite de %d itens atingido; os demais foram ignorados.%s\n",
+                   COR_AMARELO, capacidade, COR_RESET);
+            break;
+        }
+        item.nome[strcspn(item.nome, "\r\n")] = '\0';
+        itens[qtd++] = item;
+    }
+
+    if (ferror(fp))
+    {
+        fclose(fp);
+        return -1;
+    }
+    fclose(fp);
+    return qtd;
 }

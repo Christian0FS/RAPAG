@@ -5,6 +5,7 @@
 
 
 int efeito_valido(int efeito);                    
+const char *efeito_nome(int efeito);
 
 int item_efeito(const struct objetos *item);
 
