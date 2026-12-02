@@ -4,11 +4,66 @@
 #include "../include/magias.h"
 #include "../include/itens.h"
 #include "../include/efeitos.h"
+#include "../include/raiz.h"
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+void terminal_iniciar(void)
+{
+#ifdef _WIN32
+    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD modo = 0;
+
+    SetConsoleOutputCP(65001); /* UTF-8 na saida */
+    SetConsoleCP(65001);       /* UTF-8 na entrada */
+    if (GetConsoleMode(h, &modo))
+        SetConsoleMode(h, modo | 0x0004); /* ENABLE_VIRTUAL_TERMINAL_PROCESSING */
+#endif
+}
+
+void terminal_limpar(void)
+{
+    printf("\033[2J\033[H");
+    fflush(stdout);
+}
+
+void terminal_pausar(void)
+{
+    int caractere;
+
+    printf("\nPressione Enter para continuar...");
+    fflush(stdout);
+    while ((caractere = getchar()) != '\n' && caractere != EOF)
+    {
+    }
+    terminal_limpar();
+}
+
+int ler_int(const char *msg, int min, int max)
+{
+    int v;
+
+    for (;;)
+    {
+        printf("%s", msg);
+        if (scanf("%d", &v) == 1 && v >= min && v <= max)
+            return v;
+        while (getchar() != '\n')
+        {
+        }
+        printf("Valor invalido (%d a %d).\n", min, max);
+    }
+}
 
 int main()
 {
 
-    int select = 0;
+    terminal_iniciar();
+    srand((unsigned)time(NULL));
+
+    int opcao_menu = 0;
 
     do
     {
@@ -22,24 +77,26 @@ int main()
         printf("[5] Relatorio de Sessao\n");
         printf("[6] Fechar Programa\n");
         printf("Escolha > ");
-        scanf("%d", &select);
+        scanf("%d", &opcao_menu);
         getchar();
 
-        switch (select)
+        switch (opcao_menu)
         {
         case 1:
             printf("Em Desenvolvimento");
-            getchar();
             break;
         case 2:
+        {
+            int opcao_criacao;
+
             printf("--- Sistema de Criacao ---");
             printf("\nSelecione o que deseja criar:\n");
             printf("[1] Magia\n");
             printf("[2] Iten\n");
             printf("> ");
-            scanf("%d", &select);
+            scanf("%d", &opcao_criacao);
             getchar();
-            switch (select)
+            switch (opcao_criacao)
             {
             case 1:
             {
@@ -350,27 +407,26 @@ int main()
             }
 
             break;
+        }
         case 3:
             printf("Em Desenvolvimento");
             break;
         case 4:
-            printf("Em Desenvolvimento");
+
             break;
         case 5:
-            printf("Programa Encerrado...");
-            exit(0);
-            break;
-        case 6:
             printf("Em Desenvolvimento");
             break;
+        case 6:
+            printf("Programa Encerrado...");
+            exit(0);
         default:
             printf("Valor errado tente novamente\n");
-            printf("Pressione Enter para continuar...\n");
-            getchar();
             break;
         }
 
-    } while (select != 5);
+        terminal_pausar();
+    } while (opcao_menu != 6);
 
     return 0;
 }

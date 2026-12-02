@@ -23,7 +23,7 @@ void Cr_magia(int qtd, struct dados *magics)
 
     for (i = 0; i < qtd; i++)
     {
-        fprintf(magias, "%s,%d,%d,%d,%d,%d,%d,%d\n",
+        fprintf(magias, "%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
                 magics[i].nome,
                 magics[i].tipo,
                 magics[i].circulo,
@@ -31,7 +31,10 @@ void Cr_magia(int qtd, struct dados *magics)
                 magics[i].alvo,
                 magics[i].efeito,
                 magics[i].valor_base,
-                magics[i].dado);
+                magics[i].dado,
+                magics[i].dano_base,
+                magics[i].dado_dano,
+                magics[i].qtd_dados);
     }
     fclose(magias);
 }
@@ -50,7 +53,42 @@ void Re_magia()
     char linha[500];
     while (fgets(linha, sizeof(linha), magia) != NULL)
     {
-        printf("%s", linha);
+        struct dados magia_lida;
+        int campos;
+
+        magia_lida.dano_base = 0;
+        magia_lida.dado_dano = 0;
+        magia_lida.qtd_dados = 0;
+        campos = sscanf(linha, "%29[^,],%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                        magia_lida.nome,
+                        &magia_lida.tipo,
+                        &magia_lida.circulo,
+                        &magia_lida.conjuracao,
+                        &magia_lida.alvo,
+                        &magia_lida.efeito,
+                        &magia_lida.valor_base,
+                        &magia_lida.dado,
+                        &magia_lida.dano_base,
+                        &magia_lida.dado_dano,
+                        &magia_lida.qtd_dados);
+
+        if (campos < 8)
+        {
+            printf("%sLinha invalida em magias.txt.%s\n", COR_VERMELHO, COR_RESET);
+            continue;
+        }
+        printf("%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
+               magia_lida.nome,
+               magia_lida.tipo,
+               magia_lida.circulo,
+               magia_lida.conjuracao,
+               magia_lida.alvo,
+               magia_lida.efeito,
+               magia_lida.valor_base,
+               magia_lida.dado,
+               magia_lida.dano_base,
+               magia_lida.dado_dano,
+               magia_lida.qtd_dados);
     }
 
     fclose(magia);
