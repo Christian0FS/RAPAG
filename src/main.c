@@ -1,6 +1,4 @@
-#include <stdlib.h>
-#include <stdio.h>
-#include "raiz.h"
+#include "../include/raiz.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -12,11 +10,27 @@ void terminal_iniciar(void)
     HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD modo = 0;
 
-    SetConsoleOutputCP(65001); /* UTF-8 na saída */
+    SetConsoleOutputCP(65001); /* UTF-8 na saida */
     SetConsoleCP(65001);       /* UTF-8 na entrada */
     if (GetConsoleMode(h, &modo))
         SetConsoleMode(h, modo | 0x0004); /* ENABLE_VIRTUAL_TERMINAL_PROCESSING */
 #endif
+}
+
+int ler_int(const char *msg, int min, int max)
+{
+    int v;
+
+    for (;;)
+    {
+        printf("%s", msg);
+        if (scanf("%d", &v) == 1 && v >= min && v <= max)
+            return v;
+        while (getchar() != '\n')
+        {
+        }
+        printf("Valor invalido (%d a %d).\n", min, max);
+    }
 }
 
 int main()

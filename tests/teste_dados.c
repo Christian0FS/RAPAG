@@ -1,6 +1,25 @@
 #include "raiz.h"
 
-/* Remova este trecho quando o util.c do Giuliann já tiver o ler_int. */
+/* terminal_iniciar e ler_int ficam no main.c.
+   Enquanto não dá pra linkar com main.c (conflito de main),
+   o teste usa versões locais mínimas. */
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+void terminal_iniciar(void)
+{
+#ifdef _WIN32
+    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD modo = 0;
+
+    SetConsoleOutputCP(65001);
+    SetConsoleCP(65001);
+    if (GetConsoleMode(h, &modo))
+        SetConsoleMode(h, modo | 0x0004);
+#endif
+}
+
 int ler_int(const char *msg, int min, int max)
 {
     int v;
