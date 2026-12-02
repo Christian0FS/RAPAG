@@ -20,4 +20,23 @@ struct objetos{
     int dado;               
 };
 
+#define EFEITO_DANO          1
+#define EFEITO_CURA          2
+#define EFEITO_APRIMORAMENTO 3
+#define EFEITO_CONTROLE      4
+#define EFEITO_SENSORIAL     5
+#define EFEITO_INVOCACAO     6
+
+#define ITEM_ARMA       1
+#define ITEM_PROTECAO   2
+#define ITEM_ACESSORIO  3
+#define ITEM_PARANORMAL 4
+
+struct ResultadoEfeito {
+    int dano;     
+    int cura;     
+    int sem_pv;  
+};
+
+
 #endif
