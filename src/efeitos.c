@@ -1,4 +1,6 @@
-#include "raiz.h"
+#include <stdio.h>
+#include "../include/modelos.h"
+#include "../include/efeitos.h"
 
 int efeito_valido(int efeito)
 {
@@ -9,13 +11,20 @@ const char *efeito_nome(int efeito)
 {
     switch (efeito)
     {
-    case EFEITO_DANO:          return "Dano";
-    case EFEITO_CURA:          return "Cura";
-    case EFEITO_APRIMORAMENTO: return "Aprimoramento";
-    case EFEITO_CONTROLE:      return "Controle";
-    case EFEITO_SENSORIAL:     return "Sensorial";
-    case EFEITO_INVOCACAO:     return "Invocacao";
-    default:                   return "Sem efeito";
+    case EFEITO_DANO:
+        return "Dano";
+    case EFEITO_CURA:
+        return "Cura";
+    case EFEITO_APRIMORAMENTO:
+        return "Aprimoramento";
+    case EFEITO_CONTROLE:
+        return "Controle";
+    case EFEITO_SENSORIAL:
+        return "Sensorial";
+    case EFEITO_INVOCACAO:
+        return "Invocacao";
+    default:
+        return "Sem efeito";
     }
 }
 
@@ -26,10 +35,13 @@ int item_efeito(const struct objetos *item)
 
     switch (item->tipo)
     {
-    case ITEM_ARMA:      return EFEITO_DANO;
+    case ITEM_ARMA:
+        return EFEITO_DANO;
     case ITEM_PROTECAO:
-    case ITEM_ACESSORIO: return EFEITO_APRIMORAMENTO;
-    default:             return 0; /* Paranormal: o cadastro precisa informar */
+    case ITEM_ACESSORIO:
+        return EFEITO_APRIMORAMENTO;
+    default:
+        return 0; /* Paranormal: o cadastro precisa informar */
     }
 }
 
