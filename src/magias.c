@@ -4,11 +4,72 @@
 #include "../include/modelos.h"
 #include "../include/magias.h"
 
-/*Está interessante, mas tem algumas coisas, ela aceita qualquer tipo de numero (Provavelmente pq lançou agr)
-antes ela não estava criando os arquivos, mas agr está criando
+/* Compara nomes e desempata por indice para manter a ordenacao deterministica. */
+static int magias_indice_precede(const struct dados magias[], int a, int b)
+{
+    int comparacao = strcmp(magias[a].nome, magias[b].nome);
 
-OBS: alterei apenas o nome, mas ta funcionando perfeitamente*/
+    return comparacao < 0 || (comparacao == 0 && a < b);
+}
 
+/* Mescla duas faixas de indices ordenadas pelo nome da magia. */
+static void magias_indices_mesclar(const struct dados magias[], int indices[],
+                                   int auxiliar[], int inicio, int meio,
+                                   int fim)
+{
+    int esquerda = inicio;
+    int direita = meio;
+    int destino = inicio;
+    int i;
+
+    while (esquerda < meio && direita < fim)
+    {
+        if (magias_indice_precede(magias, indices[esquerda],
+                                  indices[direita]))
+            auxiliar[destino++] = indices[esquerda++];
+        else
+            auxiliar[destino++] = indices[direita++];
+    }
+    while (esquerda < meio)
+        auxiliar[destino++] = indices[esquerda++];
+    while (direita < fim)
+        auxiliar[destino++] = indices[direita++];
+    for (i = inicio; i < fim; i++)
+        indices[i] = auxiliar[i];
+}
+
+/* Ordena recursivamente uma faixa de indices usando merge sort. */
+static void magias_indices_merge_sort(const struct dados magias[],
+                                      int indices[], int auxiliar[],
+                                      int inicio, int fim)
+{
+    int meio;
+
+    if (fim - inicio < 2)
+        return;
+    meio = inicio + (fim - inicio) / 2;
+    magias_indices_merge_sort(magias, indices, auxiliar, inicio, meio);
+    magias_indices_merge_sort(magias, indices, auxiliar, meio, fim);
+    magias_indices_mesclar(magias, indices, auxiliar, inicio, meio, fim);
+}
+
+/* Ordena indices sem mover magias e sem alterar os indices persistidos nas fichas. */
+int magias_indices_ordenados(const struct dados magias[], int quantidade,
+                             int indices[])
+{
+    int auxiliar[MAX_MAGIAS_COMBATENTE];
+    int i;
+
+    if (magias == NULL || indices == NULL || quantidade < 0 ||
+        quantidade > MAX_MAGIAS_COMBATENTE)
+        return 0;
+    for (i = 0; i < quantidade; i++)
+        indices[i] = i;
+    magias_indices_merge_sort(magias, indices, auxiliar, 0, quantidade);
+    return 1;
+}
+
+/* Acrescenta as definicoes recebidas ao fim do catalogo CSV de magias. */
 void Cr_magia(int qtd, struct dados *magics)
 {
 
@@ -40,6 +101,7 @@ void Cr_magia(int qtd, struct dados *magics)
     fclose(magias);
 }
 
+/* Le o catalogo e imprime seus campos, ignorando registros incompletos. */
 void Re_magia()
 {
 
@@ -95,6 +157,7 @@ void Re_magia()
     fclose(magia);
 }
 
+/* Carrega magias de um arquivo CSV e retorna a quantidade ou -1 em erro. */
 int magias_carregar(struct dados *magias, int capacidade, const char *arquivo)
 {
     FILE *fp;

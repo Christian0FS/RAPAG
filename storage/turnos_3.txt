@@ -1,0 +1,4 @@
+codigo;partida;data_hora;atacante;alvo;origem;codigo_origem;tipo_dado_ataque;valor_dado_ataque;resultado_ataque;qtd_dados_dano;dado_dano;efeito;dano;cura;pv_atacante;pv_alvo;status
+1;3;02/12/2026 19:03:57;1;2;BASICO;-1;20;6;2;1;6;1;3;0;100;347;ATIVO
+2;3;02/12/2026 19:04:41;1;2;BASICO;-1;20;18;3;1;6;1;5;0;100;342;ATIVO
+3;3;02/12/2026 19:04:57;2;1;MAGIA;0;20;20;4;0;0;1;64;0;342;36;ATIVO

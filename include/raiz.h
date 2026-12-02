@@ -6,6 +6,7 @@
 #include <string.h>
 #include <time.h>
 
+/* Cabecalho agregador usado pelos modulos centrais do jogo. */
 #include "modelos.h"
 #include "magias.h"
 #include "dados.h"

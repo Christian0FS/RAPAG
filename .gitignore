@@ -1,4 +1,8 @@
 tests
+!tests/
+tests/*
+!tests/teste_turno.c
 rpg.exe
 teste_dados.exe
 main.c
+build/*.exe

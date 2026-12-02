@@ -2,11 +2,13 @@
 #include "../include/modelos.h"
 #include "../include/efeitos.h"
 
+/* Aceita somente os identificadores contiguos definidos para efeitos. */
 int efeito_valido(int efeito)
 {
     return efeito >= EFEITO_DANO && efeito <= EFEITO_INVOCACAO;
 }
 
+/* Converte o codigo de efeito em texto para as telas e relatorios. */
 const char *efeito_nome(int efeito)
 {
     switch (efeito)
@@ -28,6 +30,7 @@ const char *efeito_nome(int efeito)
     }
 }
 
+/* Usa o efeito cadastrado ou infere dano/aprimoramento a partir do tipo. */
 int item_efeito(const struct objetos *item)
 {
     if (item == NULL)
@@ -48,6 +51,7 @@ int item_efeito(const struct objetos *item)
     }
 }
 
+/* Calcula o valor final somando a rolagem apenas quando ha dado configurado. */
 int efeito_quantidade(int valor_base, int dado, int valor_rolado)
 {
     if (dado <= 0)
@@ -55,6 +59,7 @@ int efeito_quantidade(int valor_base, int dado, int valor_rolado)
     return valor_base + valor_rolado;
 }
 
+/* Aplica dano ou cura ao alvo e devolve quanto foi efetivamente alterado. */
 struct ResultadoEfeito efeito_aplicar(int efeito, int quantidade,
                                       int *pv_alvo, int pv_max)
 {

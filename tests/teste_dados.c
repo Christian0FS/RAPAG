@@ -7,6 +7,7 @@
 #include <windows.h>
 #endif
 
+/* Inicializa a console de teste com as mesmas configuracoes do jogo. */
 void terminal_iniciar(void)
 {
 #ifdef _WIN32
@@ -20,6 +21,7 @@ void terminal_iniciar(void)
 #endif
 }
 
+/* Le um inteiro para os testes repetindo a entrada fora do intervalo. */
 int ler_int(const char *msg, int min, int max)
 {
     int v;
@@ -35,8 +37,10 @@ int ler_int(const char *msg, int min, int max)
     }
 }
 
+/* Exercita dados validos, limites de rolagem, distribuicao e animacao. */
 int main(void)
 {
+    /* Lados usados no percurso de verificacao, na mesma ordem do menu. */
     int lados[QTD_DADOS] = {4, 6, 8, 10, 12, 20, 100};
     int i, j, v, erros = 0;
 

@@ -8,11 +8,16 @@
 #include <windows.h>
 #endif
 
+/* Lados dos dados aceitos; a ordem tambem e usada pelo menu de escolha. */
 static const int DADOS_PERMITIDOS[QTD_DADOS] = {
     DADO_D4, DADO_D6, DADO_D8, DADO_D10, DADO_D12, DADO_D20, DADO_D100};
 
+/* Seleciona o desenho ASCII quando o terminal nao exibe caracteres Unicode. */
 static int modo_ascii = 0;
+/* Controla se dado_rolar_visual desenha a animacao antes do resultado. */
+static int modo_animacao = 0;
 
+/* Compara os lados recebidos com a lista de dados suportados. */
 int dado_valido(int lados)
 {
     int i;
@@ -25,6 +30,7 @@ int dado_valido(int lados)
     return 0;
 }
 
+/* Rola uniformemente um dado valido e retorna zero para lados nao suportados. */
 int dado_rolar(int lados)
 {
     if (!dado_valido(lados))
@@ -32,6 +38,13 @@ int dado_rolar(int lados)
     return rand() % lados + 1;
 }
 
+/* Direciona a rolagem para a versao animada ou simples conforme a configuracao. */
+int dado_rolar_visual(int lados)
+{
+    return modo_animacao ? dado_rolar_animado(lados) : dado_rolar(lados);
+}
+
+/* Mostra todos os dados permitidos e devolve a opcao selecionada. */
 int dado_escolher(void)
 {
     int i, op;
@@ -44,16 +57,25 @@ int dado_escolher(void)
     return DADOS_PERMITIDOS[op - 1];
 }
 
+/* Grava a representacao "dN" no buffer informado. */
 void dado_nome(int lados, char *dst, int tam)
 {
     snprintf(dst, tam, "d%d", lados);
 }
 
+/* Alterna a versao ASCII do desenho sem alterar o resultado das rolagens. */
 void dado_modo_ascii(int ativo)
 {
     modo_ascii = ativo;
 }
 
+/* Ativa a animacao para as proximas chamadas a dado_rolar_visual. */
+void dado_modo_animacao(int ativo)
+{
+    modo_animacao = ativo != 0;
+}
+
+/* Suspende a execucao pelo tempo indicado, usando a API da plataforma atual. */
 static void esperar_ms(int ms)
 {
 #ifdef _WIN32
@@ -66,6 +88,7 @@ static void esperar_ms(int ms)
 #endif
 }
 
+/* Desenha um quadro do dado usando a arte escolhida e a cor recebida. */
 static void dado_desenhar(const char *cor, int valor)
 {
     if (!modo_ascii)
@@ -90,6 +113,7 @@ static void dado_desenhar(const char *cor, int valor)
     }
 }
 
+/* Rola e anima um dado; o ultimo quadro mostra o resultado real da rolagem. */
 int dado_rolar_animado(int lados)
 {
     int i, valor, final_;
