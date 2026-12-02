@@ -3,16 +3,21 @@
 
 struct dados{
     char nome[30];
-    int tipo;
-    int circulo;
-    int conjuracao;
-    int alvo;
-    int efeito;
+    int tipo;               
+    int circulo;            
+    int conjuracao;         
+    int alvo;               
+    int efeito;             
+    int valor_base;         
+    int dado; 
 };
 
 struct objetos{
     char nome[30];
-    int tipo;
+    int tipo;              
+    int efeito;            
+    int valor_base;         
+    int dado;               
 };
 
 #endif
