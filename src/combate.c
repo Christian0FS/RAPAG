@@ -402,6 +402,13 @@ int turno_registrar(struct HistoricoTurnos *h, struct Combatente *cs, int n,
         resultado_ataque = combate_classificar_ataque(valor_dado, tipo_dado);
         quantidade = combate_resolver_dano(resultado_ataque, base,
                                             lados_dano, qtd_dados_dano);
+        if (origem == ORIGEM_BASICO &&
+            resultado_ataque != ATAQUE_ERRO &&
+            c_atacante->ataque >= 1 &&
+            c_atacante->ataque <= 10)
+        {
+            quantidade += c_atacante->ataque;
+        }
     }
     else if (efeito == EFEITO_CURA)
     {

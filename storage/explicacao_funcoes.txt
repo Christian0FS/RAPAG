@@ -319,6 +319,8 @@ retorna a base. Retorna erro se a configuracao ultrapassa limites permitidos.
 combate_resolver_dano (166-182)
 Traduz resultado de ataque: erro causa zero; parcial reduz o valor calculado;
 acerto aplica valor normal; critico dobra. Devolve erro para resultado invalido.
+O bonus de Ataque nao é aplicado aqui; ele é somado pelo ataque basico no
+turno_registrar, depois de resolver a rolagem e apenas em acertos/parciais/criticos.
 
 calcular_dano_basico (185-193)
 Valida dado de dano e devolve resultado da rolagem ou -1 se o dado nao for valido.
@@ -334,6 +336,7 @@ rola, classifica e devolve dano.
 turno_registrar (238-448)
 Valida historico, combatentes, codigos, origem, alvo, catalogo e capacidade.
 Calcula o efeito conforme origem, tira rolagem quando aplicavel, aplica dano/cura,
+nos ataques basicos soma o Ataque da ficha (1 a 10) ao dano apos a rolagem,
 grava codigo do turno, partida, horario, atacante/alvo, valores e PV antes/depois;
 incrementa quantidade e proximo codigo. Falhas retornam sem registrar.
 
@@ -396,7 +399,8 @@ criatura_token_int (394): valida um token numerico e faixa.
 criatura_registro_escrever (404): escreve uma ficha no formato CSV esperado.
 criatura_salvar (431): abre arquivo em append, grava registro e fecha.
 criatura_ler_registro (453): separa tokens da linha, le nome/PV/quantidades e
-indices de recursos, rejeitando campos extras ou invalidos.
+indices de recursos e o Ataque, rejeitando campos extras ou invalidos.
+O formato antigo, sem o campo Ataque, continua aceito e atribui Ataque 1.
 personagens_carregar (493) e monstros_carregar (542): leem suas fichas, marcam
 vivo=1, respeitam capacidade, ordenam e retornam quantidade ou erro.
 personagens_carregar_completo (591) e monstros_carregar_completo (673): crescem
@@ -417,11 +421,15 @@ fichas/catalogos e executam edicao para cada tipo.
 criatura_atribuir_recursos (1336): menu que escolhe qual fluxo executar.
 criatura_mostrar_recursos (1352): imprime recursos associados a ficha.
 criaturas_mostrar_informacoes (1391): seleciona e exibe fichas.
-personagem (1472) e monstro (1508): coletam dados da ficha, validam e persistem.
+personagem (1492) e monstro (1531): coletam nome, PV, Ataque 1-10, recursos,
+validam e persistem os dados da ficha.
 
 Formato de ficha usado pelos loaders:
-Alfeu,100,0,0 = nome, PV maximo, quantidade de magias, quantidade de itens.
-Ciclope,350,1,0,0 = nome, PV maximo, uma magia de indice 0, nenhum item.
+Alfeu,100,0,0,5 = nome, PV maximo, quantidade de magias, quantidade de itens,
+Ataque 5.
+Ciclope,350,1,0,0,7 = nome, PV maximo, uma magia de indice 0, nenhum item,
+Ataque 7.
+Fichas antigas como Alfeu,100,0,0 continuam sendo aceitas com Ataque 1.
 As fichas persistidas nao guardam PV atual da partida.
 
 
@@ -504,7 +512,7 @@ combate_tipo_nome (91): traduz enum em texto.
 combate_ficha_ja_adicionada (97): compara tipo e indice da ficha na lista.
 combate_recursos_validos (111): aplica limites de recursos e valida indices.
 combate_adicionar_ficha (145): valida capacidade, duplicidade, PV e recursos;
-preenche codigo local, nome, tipo, PV e listas de indices.
+preenche codigo local, nome, tipo, PV, Ataque e listas de indices.
 combate_iniciativa_ordenar (196): rola d20 e ordena do maior para menor.
 combate_luta_ativa (218): conta lados vivos e verifica se ambos continuam ativos.
 combate_mostrar_vida (237): calcula tamanho/coloracao da barra de PV.

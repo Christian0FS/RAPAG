@@ -19,6 +19,7 @@ struct Personagem
 {
     char nome[50];
     int pv_max;
+    int ataque;
     char linha_magia[500];
     int qtd_magias;
     int magias[MAX_MAGIAS_COMBATENTE];
@@ -32,6 +33,7 @@ struct Monstro
 {
     char nome[50];
     int pv_max;
+    int ataque;
     char linha_magia[500];
     int qtd_magias;
     int magias[MAX_MAGIAS_COMBATENTE];
@@ -187,6 +189,7 @@ struct Combatente
     char nome[50];
     int tipo;
     int iniciativa;
+    int ataque;
     int pv_atual;
     int pv_max;
     int magias[MAX_MAGIAS_COMBATENTE];

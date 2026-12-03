@@ -144,7 +144,8 @@ static int combate_recursos_validos(int tipo, const int magias[], int qtd_magias
 /* Valida uma ficha e cria sua copia temporaria na lista de combatentes. */
 static int combate_adicionar_ficha(struct Combatente cs[], int *qtd,
                                    int tipo, int indice_ficha, const char *nome,
-                                   int pv_max, const int magias[], int qtd_magias,
+                                   int pv_max, int ataque,
+                                   const int magias[], int qtd_magias,
                                    const int itens[], int qtd_itens,
                                    int catalogo_magias, int catalogo_itens)
 {
@@ -179,6 +180,7 @@ static int combate_adicionar_ficha(struct Combatente cs[], int *qtd,
     novo->indice_ficha = indice_ficha;
     novo->tipo = tipo;
     novo->pv_max = pv_max;
+    novo->ataque = ataque;
     novo->pv_atual = pv_max;
     snprintf(novo->nome, sizeof(novo->nome), "%s", nome);
     novo->qtd_magias = qtd_magias;
@@ -453,8 +455,9 @@ static int combate_incluir_personagem(struct Combatente cs[], int *qtd,
     }
     printf("\nPersonagens cadastrados:\n");
     for (i = 0; i < qtd_personagens; i++)
-        printf("[%d] %s - %d PV%s\n", i + 1, personagens[i].nome,
-               personagens[i].pv_max,
+        printf("[%d] %s - %d PV - Ataque %d%s\n", i + 1,
+               personagens[i].nome, personagens[i].pv_max,
+               personagens[i].ataque,
                combate_ficha_ja_adicionada(cs, *qtd, COMBATENTE_JOGADOR, i)
                    ? " (ja adicionado)"
                    : "");
@@ -463,6 +466,7 @@ static int combate_incluir_personagem(struct Combatente cs[], int *qtd,
     return combate_adicionar_ficha(cs, qtd, COMBATENTE_JOGADOR, escolha,
                                    personagens[escolha].nome,
                                    personagens[escolha].pv_max,
+                                   personagens[escolha].ataque,
                                    personagens[escolha].magias,
                                    personagens[escolha].qtd_magias,
                                    personagens[escolha].itens,
@@ -486,8 +490,8 @@ static int combate_incluir_monstro(struct Combatente cs[], int *qtd,
     }
     printf("\nMonstros cadastrados:\n");
     for (i = 0; i < qtd_monstros; i++)
-        printf("[%d] %s - %d PV%s\n", i + 1, monstros[i].nome,
-               monstros[i].pv_max,
+        printf("[%d] %s - %d PV - Ataque %d%s\n", i + 1,
+               monstros[i].nome, monstros[i].pv_max, monstros[i].ataque,
                combate_ficha_ja_adicionada(cs, *qtd, COMBATENTE_MONSTRO, i)
                    ? " (ja adicionado)"
                    : "");
@@ -495,6 +499,7 @@ static int combate_incluir_monstro(struct Combatente cs[], int *qtd,
     return combate_adicionar_ficha(cs, qtd, COMBATENTE_MONSTRO, escolha,
                                    monstros[escolha].nome,
                                    monstros[escolha].pv_max,
+                                   monstros[escolha].ataque,
                                    monstros[escolha].magias,
                                    monstros[escolha].qtd_magias,
                                    monstros[escolha].itens,
@@ -609,8 +614,9 @@ static void combate_jogar(void)
         printf("\nCombatentes adicionados: %d/%d\n", qtd_combatentes,
                MAX_COMBATENTES);
         for (i = 0; i < qtd_combatentes; i++)
-            printf("[%d] %s - %s - %d PV\n", cs[i].codigo, cs[i].nome,
-                   combate_tipo_nome(cs[i].tipo), cs[i].pv_max);
+            printf("[%d] %s - %s - %d PV - Ataque %d\n", cs[i].codigo,
+                   cs[i].nome, combate_tipo_nome(cs[i].tipo), cs[i].pv_max,
+                   cs[i].ataque);
         printf("\n[1] Adicionar personagem cadastrado\n");
         printf("[2] Adicionar monstro cadastrado\n");
         printf("[3] Iniciar combate\n");

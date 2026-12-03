@@ -402,6 +402,7 @@ static int criatura_token_int(char *token, int minimo, int maximo, int *valor)
 
 /* Escreve uma ficha CSV com os indices de magias e itens selecionados. */
 static int criatura_registro_escrever(FILE *fp, const char *nome, int pv_max,
+                                      int ataque,
                                       const int magias[], int qtd_magias,
                                       const int itens[], int qtd_itens)
 {
@@ -422,6 +423,8 @@ static int criatura_registro_escrever(FILE *fp, const char *nome, int pv_max,
         if (fprintf(fp, ",%d", itens[i]) < 0)
             sucesso = 0;
     }
+    if (sucesso && fprintf(fp, ",%d", ataque) < 0)
+        sucesso = 0;
     if (sucesso && fputc('\n', fp) == EOF)
         sucesso = 0;
     return sucesso;
@@ -429,6 +432,7 @@ static int criatura_registro_escrever(FILE *fp, const char *nome, int pv_max,
 
 /* Acrescenta uma ficha ao arquivo indicado sem substituir as fichas existentes. */
 static int criatura_salvar(const char *arquivo, const char *nome, int pv_max,
+                           int ataque,
                            const int magias[], int qtd_magias,
                            const int itens[], int qtd_itens)
 {
@@ -442,7 +446,7 @@ static int criatura_salvar(const char *arquivo, const char *nome, int pv_max,
         return 0;
     }
 
-    sucesso = criatura_registro_escrever(fp, nome, pv_max, magias,
+    sucesso = criatura_registro_escrever(fp, nome, pv_max, ataque, magias,
                                          qtd_magias, itens, qtd_itens);
     if (fclose(fp) != 0)
         sucesso = 0;
@@ -451,6 +455,7 @@ static int criatura_salvar(const char *arquivo, const char *nome, int pv_max,
 
 /* Interpreta uma linha CSV e rejeita campos ausentes, extras ou fora do limite. */
 static int criatura_ler_registro(char *linha, char nome[50], int *pv_max,
+                                 int *ataque,
                                  int magias[], int *qtd_magias,
                                  int itens[], int *qtd_itens)
 {
@@ -486,6 +491,13 @@ static int criatura_ler_registro(char *linha, char nome[50], int *pv_max,
                                 &itens[i]))
             return 0;
     }
+    token = strtok(NULL, ",\r\n");
+    *ataque = 1;
+    if (token != NULL)
+    {
+        if (!criatura_token_int(token, 1, 10, ataque))
+            return 0;
+    }
     return strtok(NULL, ",\r\n") == NULL;
 }
 
@@ -507,6 +519,7 @@ int personagens_carregar(struct Personagem personagens[], int capacidade)
         struct Personagem personagem_lido = {0};
         if (!criatura_ler_registro(linha, personagem_lido.nome,
                                    &personagem_lido.pv_max,
+                                   &personagem_lido.ataque,
                                    personagem_lido.magias,
                                    &personagem_lido.qtd_magias,
                                    personagem_lido.itens,
@@ -556,6 +569,7 @@ int monstros_carregar(struct Monstro monstros[], int capacidade)
         struct Monstro monstro_lido = {0};
         if (!criatura_ler_registro(linha, monstro_lido.nome,
                                    &monstro_lido.pv_max,
+                                   &monstro_lido.ataque,
                                    monstro_lido.magias,
                                    &monstro_lido.qtd_magias,
                                    monstro_lido.itens,
@@ -610,6 +624,7 @@ static int personagens_carregar_completo(struct Personagem **personagens,
 
         if (!criatura_ler_registro(linha, personagem_lido.nome,
                                    &personagem_lido.pv_max,
+                                   &personagem_lido.ataque,
                                    personagem_lido.magias,
                                    &personagem_lido.qtd_magias,
                                    personagem_lido.itens,
@@ -692,6 +707,7 @@ static int monstros_carregar_completo(struct Monstro **monstros,
 
         if (!criatura_ler_registro(linha, monstro_lido.nome,
                                    &monstro_lido.pv_max,
+                                   &monstro_lido.ataque,
                                    monstro_lido.magias,
                                    &monstro_lido.qtd_magias,
                                    monstro_lido.itens,
@@ -836,6 +852,7 @@ static int personagens_salvar_todos(const struct Personagem personagens[],
     {
         sucesso = criatura_registro_escrever(
             fp, personagens[i].nome, personagens[i].pv_max,
+            personagens[i].ataque,
             personagens[i].magias, personagens[i].qtd_magias,
             personagens[i].itens, personagens[i].qtd_itens);
     }
@@ -880,6 +897,7 @@ static int monstros_salvar_todos(const struct Monstro monstros[],
     {
         sucesso = criatura_registro_escrever(
             fp, monstros[i].nome, monstros[i].pv_max,
+            monstros[i].ataque,
             monstros[i].magias, monstros[i].qtd_magias,
             monstros[i].itens, monstros[i].qtd_itens);
     }
@@ -1436,6 +1454,7 @@ void criaturas_mostrar_informacoes(void)
             printf("\n%s - PV maximo: %d - Status: %s\n",
                    personagens[i].nome, personagens[i].pv_max,
                    personagens[i].vivo ? "Vivo" : "Morto");
+            printf("  Ataque: %d\n", personagens[i].ataque);
             criatura_mostrar_recursos(
                 personagens[i].magias, personagens[i].qtd_magias,
                 personagens[i].itens, personagens[i].qtd_itens,
@@ -1456,6 +1475,7 @@ void criaturas_mostrar_informacoes(void)
             printf("\n%s - PV maximo: %d - Status: %s\n",
                    monstros[i].nome, monstros[i].pv_max,
                    monstros[i].vivo ? "Vivo" : "Morto");
+            printf("  Ataque: %d\n", monstros[i].ataque);
             criatura_mostrar_recursos(
                 monstros[i].magias, monstros[i].qtd_magias,
                 monstros[i].itens, monstros[i].qtd_itens,
@@ -1484,6 +1504,7 @@ struct Personagem personagem(void)
             p.nome[i] = ' ';
     }
     p.pv_max = criatura_ler_int("PV maximo: ", 1, 999999);
+    p.ataque = criatura_ler_int("Ataque (1-10): ", 1, 10);
     p.vivo = 1;
     if (!criatura_escolher_recursos(p.magias, &p.qtd_magias,
                                     p.itens, &p.qtd_itens,
@@ -1492,11 +1513,13 @@ struct Personagem personagem(void)
 
     printf("\nNome: %s\n", p.nome);
     printf("PV maximo: %d\n", p.pv_max);
+    printf("Ataque: %d\n", p.ataque);
     printf("Status: %s\n", p.vivo ? "Vivo" : "Morto");
     printf("Magias selecionadas: %d | Itens selecionados: %d\n",
            p.qtd_magias, p.qtd_itens);
 
     if (criatura_salvar("storage/personagens.txt", p.nome, p.pv_max,
+                        p.ataque,
                         p.magias, p.qtd_magias, p.itens, p.qtd_itens))
         printf("Ficha salva em storage/personagens.txt\n");
     else
@@ -1520,6 +1543,7 @@ struct Monstro monstro(void)
             m.nome[i] = ' ';
     }
     m.pv_max = criatura_ler_int("PV maximo: ", 1, 999999);
+    m.ataque = criatura_ler_int("Ataque (1-10): ", 1, 10);
     m.vivo = 1;
     if (!criatura_escolher_recursos(m.magias, &m.qtd_magias,
                                     m.itens, &m.qtd_itens,
@@ -1528,10 +1552,12 @@ struct Monstro monstro(void)
 
     printf("\nNome: %s\n", m.nome);
     printf("PV maximo: %d\n", m.pv_max);
+    printf("Ataque: %d\n", m.ataque);
     printf("Status: %s\n", m.vivo ? "Vivo" : "Morto");
     printf("Magias selecionadas: %d | Itens selecionados: %d\n",
            m.qtd_magias, m.qtd_itens);
     if (criatura_salvar("storage/monstros.txt", m.nome, m.pv_max,
+                        m.ataque,
                         m.magias, m.qtd_magias, m.itens, m.qtd_itens))
         printf("Ficha salva em storage/monstros.txt\n");
     else
