@@ -8,6 +8,7 @@
 #include "../include/monstros.h"
 #include "../include/criaturas.h"
 #include "../include/sessao.h"
+#include "../include/relatorios.h"
 #include "../include/raiz.h"
 
 #ifdef _WIN32
@@ -501,17 +502,22 @@ static int combate_incluir_monstro(struct Combatente cs[], int *qtd,
                                    qtd_magias, qtd_itens);
 }
 
-/* Salva o historico binario e gera o relatorio textual da partida. */
+/* Salva o historico, gera CSV e persiste o mapa dos combatentes da partida. */
 static void combate_salvar_historico(const struct HistoricoTurnos *historico,
-                                     int partida)
+                                     int partida,
+                                     const struct Combatente combatentes[],
+                                     int qtd_combatentes)
 {
     char arquivo_dados[80];
     char arquivo_relatorio[80];
+    char arquivo_combatentes[80];
 
     snprintf(arquivo_dados, sizeof(arquivo_dados),
              "storage/turnos_%d.dat", partida);
     snprintf(arquivo_relatorio, sizeof(arquivo_relatorio),
              "storage/turnos_%d.txt", partida);
+    snprintf(arquivo_combatentes, sizeof(arquivo_combatentes),
+             "storage/combatentes_%d.txt", partida);
     if (!turno_salvar(historico, arquivo_dados))
         printf("%sNao foi possivel salvar %s.%s\n",
                COR_VERMELHO, arquivo_dados, COR_RESET);
@@ -519,6 +525,13 @@ static void combate_salvar_historico(const struct HistoricoTurnos *historico,
         printf("%sHistorico salvo em %s.%s\n",
                COR_VERDE, arquivo_dados, COR_RESET);
     turno_relatorio_txt(historico, arquivo_relatorio);
+    if (!relatorio_combatentes_salvar(arquivo_combatentes, combatentes,
+                                      qtd_combatentes))
+        printf("%sNao foi possivel salvar o mapa de combatentes em %s.%s\n",
+               COR_VERMELHO, arquivo_combatentes, COR_RESET);
+    else
+        printf("%sMapa de combatentes salvo em %s.%s\n",
+               COR_VERDE, arquivo_combatentes, COR_RESET);
 }
 
 /* Monta a partida, executa turnos ate o fim ou saida e persiste o resultado. */
@@ -761,7 +774,8 @@ static void combate_jogar(void)
     else
         printf("\nSessao de combate encerrada.\n");
 
-    combate_salvar_historico(&historico, codigo_partida);
+    combate_salvar_historico(&historico, codigo_partida, cs,
+                             qtd_combatentes);
     dado_modo_animacao(0);
 }
 
@@ -785,7 +799,8 @@ int main()
         printf("[4] Gerenciar Partida\n");
         printf("[5] Listar sessoes\n");
         printf("[6] Fechar Programa\n");
-        opcao_menu = ler_int("Escolha > ", 1, 6);
+        printf("[7] Relatorios\n");
+        opcao_menu = ler_int("Escolha > ", 1, 7);
 
         switch (opcao_menu)
         {
@@ -1165,6 +1180,9 @@ int main()
         case 6:
             printf("Programa Encerrado...");
             exit(0);
+        case 7:
+            relatorios_menu();
+            break;
         default:
             printf("Valor errado tente novamente\n");
             break;
