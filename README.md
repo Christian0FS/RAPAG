@@ -26,6 +26,8 @@ Sistema de gerenciamento de RPG de mesa desenvolvido em **C** para execução em
 - **Sistema de Combate:**
   - rolagem de iniciativa automática (`d20 + modificador`) com opção de entrada manual;
   - lista de combatentes sempre ordenada, controle de turnos e rodadas, aplicação de dano, cura e remoção de combatentes.
+- **Relatórios (opção 7):** painel de cadastros/sessões, censo e risco por PV, ranking de dano, resumo por partida/data, eficiência tática e cruzamentos por tipo, origem e dia da semana. A categoria é o tipo do combatente (Jogador/Monstro), com a origem da ação (Básico/Magia/Item/Manual) como segunda dimensão.
+- **Identificação histórica:** novas partidas gravam `storage/combatentes_<partida>.txt` como arquivo lateral com nome, tipo e PV final. Arquivos de turnos e fichas existentes mantêm seus formatos; partidas antigas sem o mapa aparecem identificadas pelo código do combatente.
 - **Rolagem de Dados:** simulador de `d20` com animação no terminal e histórico de rolagens.
 
 ## 🏗️ Arquitetura do Projeto
@@ -86,6 +88,9 @@ make
 
 # Executar o sistema
 ./rpg
+
+# Compilar e executar o teste dos relatórios
+make teste_relatorios
 ```
 
 Para limpar os arquivos objeto `.o` e o executável, utilize `make clean`.
