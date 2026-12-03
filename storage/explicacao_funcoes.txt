@@ -1,0 +1,557 @@
+GUIA DE FUNCOES E LINHAS - SISTEMA RPG
+======================================
+
+Escopo: funcoes implementadas nos arquivos .c de src/. As linhas citadas sao
+as linhas dos fontes nesta versao. Linhas vazias e chaves delimitam blocos e
+nao executam operacoes. Sequencias de printf que apenas imprimem itens de
+menu sao explicadas juntas; os calculos, validacoes e alteracoes de estado
+sao descritos separadamente.
+
+Como ler:
+- "static" significa que a funcao so pode ser usada no arquivo onde foi definida.
+- Retorno 1/0 normalmente representa sucesso/nao sucesso; consulte a descricao
+  especifica quando o valor tiver outro significado.
+- Dados de ficha sao persistidos em storage; dados temporarios de combate vivem
+  em Combatente e HistoricoTurnos.
+- sessoes.txt possui linhas "codigo,estado": 1 = em andamento; 2 = finalizada.
+  No arquivo atual, "1,1" e "3,1" representam duas sessoes em andamento.
+
+
+1. src/dados.c - dados, resultados aleatorios e animacao
+========================================================
+
+Fora das funcoes:
+L1-L3: habilitam a declaracao POSIX de nanosleep fora do Windows.
+L5: inclui o cabecalho agregador do projeto.
+L7-L9: incluem windows.h somente na compilacao Windows, para Sleep.
+L12-L13: definem os lados aceitos e a ordem em que aparecem no menu.
+L16: modo_ascii comeca desligado; a arte padrao usa Unicode.
+L18: modo_animacao comeca desligado; rolagens iniciam sem animacao.
+
+dado_valido (21-31)
+L21: recebe os lados do dado.
+L23: declara o indice do percurso.
+L25: percorre todos os elementos permitidos.
+L27: compara o valor recebido com o elemento atual.
+L28: retorna 1 no primeiro valor igual.
+L30: retorna 0 se nenhum valor corresponder.
+
+dado_rolar (34-39)
+L34: recebe o numero de lados.
+L36-L37: valida os lados; retorna 0 para dado nao aceito.
+L38: usa rand() modulo lados e soma 1, produzindo resultado de 1 a lados.
+      A expressao pode ter pequeno vies de modulo conforme rand().
+
+dado_rolar_visual (42-45)
+L42: recebe os lados.
+L44: se modo_animacao estiver ligado, chama dado_rolar_animado; senao chama
+     dado_rolar. Retorna o resultado escolhido.
+
+dado_escolher (48-58)
+L50: declara indice e opcao.
+L52: escreve o titulo do menu.
+L53-L54: percorre e mostra cada dado e seu numero de opcao.
+L56: chama ler_int para receber opcao valida.
+L57: converte opcao iniciada em 1 para indice iniciado em 0 e retorna os lados.
+
+dado_nome (61-64)
+L61: recebe lados, destino e tamanho do destino.
+L63: escreve "dN" no buffer, limitando a escrita ao tamanho recebido.
+
+dado_modo_ascii (67-70)
+L67: recebe a opcao de arte.
+L69: guarda a opcao em modo_ascii.
+
+dado_modo_animacao (73-76)
+L73: recebe a opcao de animacao.
+L75: normaliza qualquer valor diferente de zero para 1.
+
+esperar_ms (79-89)
+L79: recebe duracao em milissegundos.
+L81-L82: no Windows, chama Sleep com a duracao.
+L83-L87: nas outras plataformas, converte milissegundos em segundos e
+        nanossegundos e chama nanosleep.
+
+dado_desenhar (92-114)
+L92: recebe uma cor ANSI e o numero que deve aparecer no desenho.
+L94: escolhe a arte Unicode se modo_ascii for zero.
+L96-L102: imprimem as sete linhas do desenho Unicode, com a cor e o valor.
+L104: inicia a alternativa ASCII.
+L106-L112: imprimem a mesma forma com caracteres ASCII.
+L114: termina a funcao.
+
+dado_rolar_animado (117-159)
+L117: recebe o numero de lados.
+L119-L120: declara indice do quadro, valor temporario, resultado real e cor.
+L122: calcula o resultado real usando dado_rolar.
+L123-L124: encerra cedo se a rolagem for invalida.
+L126: imprime espaco antes da animacao.
+L127: percorre DADO_QUADROS quadros.
+L129: identifica se o quadro atual e o ultimo.
+L131: usa valores aleatorios nos quadros intermediarios e o resultado real
+     no ultimo.
+L132: escolhe ciano como cor normal.
+L133-L140: no ultimo quadro, destaca 20 natural de d20 em amarelo, 1 em
+          vermelho e outros resultados em ciano.
+L143-L144: nos quadros seguintes, sobe o cursor para redesenhar no mesmo lugar.
+L145: chama dado_desenhar para mostrar o quadro.
+L146: descarrega a saida para o terminal imediatamente.
+L147: espera entre quadros; o atraso cresce para desacelerar a animacao.
+L149: espera depois do ultimo quadro.
+L151-L156: imprime mensagem de critico, falha critica ou resultado comum.
+L158: retorna o resultado real calculado na linha 122.
+
+
+2. src/efeitos.c - validacao e aplicacao de efeitos
+===================================================
+
+efeito_valido (6-9)
+L6: recebe o identificador do efeito.
+L8: aceita valores entre EFEITO_DANO e EFEITO_INVOCACAO, inclusive.
+
+efeito_nome (12-31)
+L12: recebe o identificador.
+L14-L29: cada case devolve o nome textual correspondente; default devolve
+         "Sem efeito".
+
+item_efeito (34-52)
+L34: recebe um ponteiro para item.
+L36-L37: retorna zero se o ponteiro for nulo.
+L39-L40: se o item tiver efeito cadastrado valido, retorna esse efeito.
+L42-L49: caso contrario, infere dano para arma e aprimoramento para protecao
+         ou acessorio; outros tipos retornam zero.
+
+efeito_quantidade (55-60)
+L55: recebe base, lados do dado e resultado rolado.
+L57-L58: sem dado, retorna somente a base; com dado, soma base e resultado.
+
+efeito_aplicar (63-110)
+L63-L64: recebe efeito, quantidade, endereco dos PV atuais e PV maximos.
+L65: inicializa todos os campos do resultado em zero.
+L66: declara copia dos PV antes da alteracao.
+L68-L72: sem ponteiro de PV ou com maximo negativo, marca sem_pv e retorna.
+L74-L77: limita os PV atuais ao intervalo de zero ao maximo.
+L78: guarda os PV anteriores para medir alteracao efetiva.
+L80-L81: quantidade negativa vira zero.
+L83-L88: para dano, subtrai quantidade, limita em zero e calcula dano real.
+L90-L95: para cura, soma quantidade, limita no maximo e calcula cura real.
+L97-L102: aprimoramento/controle/sensorial/invocacao nao mudam PV e marcam sem_pv.
+L104-L107: efeito desconhecido tambem nao muda PV.
+L109: devolve dano, cura ou indicador de efeito sem PV.
+
+
+3. src/itens.c - cadastro, leitura e ordenacao de itens
+=======================================================
+
+itens_indice_precede (8-13)
+L8: recebe catalogo e dois indices.
+L10: compara os nomes.
+L12: prefere nome alfabeticamente menor; nomes iguais desempata pelo indice.
+
+itens_indices_mesclar (16-38)
+L16-L18: recebe duas faixas de indices ordenadas e uma area auxiliar.
+L20-L22: inicializa cursores da metade esquerda, direita e destino.
+L23: declara indice para copiar o resultado.
+L25-L31: compara os itens apontados pelos cursores e copia o menor para auxiliar.
+L32-L33: copia restantes da metade esquerda.
+L34-L35: copia restantes da direita.
+L36-L37: copia a faixa mesclada de volta para indices.
+
+itens_indices_merge_sort (41-53)
+L41-L43: recebe catalogo, indices, auxiliar e limites da faixa.
+L48-L49: para em faixas com menos de dois elementos.
+L50: encontra o meio da faixa.
+L51-L52: ordena recursivamente as duas metades.
+L53: mescla as metades ordenadas.
+
+itens_indices_ordenados (56-69)
+L56-L57: recebe itens, quantidade e destino dos indices.
+L59: declara area auxiliar fixa.
+L60: declara contador.
+L62-L64: rejeita ponteiros nulos e quantidade fora dos limites suportados.
+L65-L66: inicializa indices com a ordem original.
+L67: ordena indices sem mover os registros do catalogo.
+L68: retorna sucesso.
+
+Cr_iten (72-101)
+L72: recebe quantidade e vetor de itens.
+L76: abre storage/itens.txt no modo append, preservando registros existentes.
+L78-L82: se nao abrir, informa erro e encerra o programa.
+L86: declara contador.
+L88-L99: escreve cada item como CSV: nome, tipo, efeito, base, dados,
+          dados de dano, quantidade e indicador de item lendario.
+L101: fecha o arquivo.
+
+Re_iten (104-153)
+L104: nao recebe parametros e consulta o catalogo fixo.
+L106: abre storage/itens.txt para leitura.
+L107: declara buffer para uma linha.
+L109-L113: se a abertura falhar, imprime erro e retorna.
+L115: le cada linha.
+L117-L121: declara registro temporario e contador de campos.
+L123-L126: zera campos opcionais ausentes no formato antigo.
+L127-L136: converte colunas CSV para campos do item.
+L138-L142: descarta linha com menos de cinco campos e continua.
+L143-L152: imprime os campos interpretados.
+L155: fecha o arquivo.
+
+itens_carregar (156-208)
+L156: recebe vetor de destino, capacidade e caminho do arquivo.
+L158-L160: declara arquivo, buffer e contador.
+L162-L163: rejeita parametros invalidos com retorno -1.
+L165-L167: abre o caminho para leitura; falha retorna -1.
+L169: percorre linhas do arquivo.
+L171-L172: declara item temporario e quantidade de campos.
+L174: zera o item para que campos opcionais tenham valor definido.
+L175-L184: le as colunas existentes no CSV.
+L186-L190: linha com menos de cinco colunas e ignorada com aviso.
+L191-L196: ao atingir capacidade, avisa e ignora os demais registros.
+L198: remove terminadores de linha do nome.
+L199: copia o item valido para o vetor e incrementa quantidade.
+L202-L206: erro de leitura fecha arquivo e retorna -1.
+L207: fecha arquivo.
+L208: retorna quantidade carregada; arquivo vazio resulta em zero.
+
+
+4. src/magias.c - cadastro, leitura e ordenacao de magias
+=========================================================
+
+magias_indice_precede (8-13)
+Compara nomes das magias e, em nomes iguais, prefere o menor indice original.
+
+magias_indices_mesclar (16-39)
+Mescla duas faixas ordenadas usando cursores esquerdo/direito e copia o
+resultado auxiliar de volta ao vetor de indices.
+
+magias_indices_merge_sort (42-54)
+Divide recursivamente a faixa ao meio e chama a rotina de mesclagem ao voltar
+da recursao.
+
+magias_indices_ordenados (57-70)
+Valida argumentos, inicializa cada indice com sua posicao original, ordena os
+indices e devolve sucesso. Nao move as magias, pois fichas guardam esses indices.
+
+Cr_magia (73-102)
+Abre storage/magias.txt em append, encerra com erro se nao abrir e escreve
+cada magia como CSV com nome, tipo, circulo, conjuracao, alvo, efeito, valores
+base e dados. Fecha o arquivo ao final.
+
+Re_magia (105-158)
+Abre o catalogo, le linha por linha, zera campos opcionais, converte colunas,
+avisa e ignora registros com menos de oito campos, imprime linhas validas e
+fecha o arquivo. Se nao conseguir abrir, informa erro e encerra.
+
+magias_carregar (161-209)
+Valida ponteiro/capacidade/caminho; abre o arquivo; zera cada estrutura;
+interpreta ate onze colunas; ignora linhas com menos de oito campos; respeita
+a capacidade solicitada; remove CR/LF do nome; retorna quantidade ou -1 em erro.
+
+
+5. src/sessao.c - estado persistido das sessoes
+===============================================
+
+relatorioSessao (25-49)
+Recebe as listas de personagens e monstros, suas quantidades e indicador de
+sessao ativa. Conta fichas com vivo diferente de zero e imprime estado e totais.
+O estado dessa rotina e fornecido pelo chamador; ela nao le storage/sessoes.txt.
+
+sessoes_carregar (52-128)
+Inicializa os ponteiros/quantidade de saida; abre storage/sessoes.txt; opcionalmente
+trata arquivo inexistente como lista vazia. Le linhas codigo,estado, valida codigo
+positivo e estados 1/2, cresce o vetor com realloc, verifica erro de leitura e
+devolve lista e quantidade. Em registro invalido, memoria e liberada e retorna 0.
+
+sessoes_salvar (131-173)
+Cria storage/sessoes.tmp; grava cada par codigo,estado; verifica fprintf/fclose;
+remove temporario se houve falha; substitui o original com MoveFileEx no Windows
+ou rename nas demais plataformas; retorna 1 apenas se a substituicao funcionou.
+
+sessao_iniciar (176-213)
+Rejeita codigo nao positivo; carrega sessoes aceitando arquivo ausente; procura
+duplicidade; aumenta a lista; grava novo registro com estado em andamento; libera
+memoria e retorna o resultado do salvamento.
+
+sessao_finalizar (216-238)
+Carrega registros; procura codigo; muda estado para finalizada e salva; libera a
+lista. Se nao encontrar, informa e retorna falha.
+
+sessoes_listar (241-269)
+Carrega a lista; informa quando vazia; caso contrario, imprime cabecalho e cada
+codigo com texto "Finalizada" ou "Em andamento"; libera a memoria.
+
+
+6. src/combate.c - calculo, registro e persistencia de turnos
+============================================================
+
+combate_buscar (19-28)
+Percorre combatentes; devolve endereco do que tem o codigo pedido ou NULL.
+
+combate_possui_magia (31-40) / combate_possui_item (43-52)
+Percorrem os indices de recursos do combatente; retornam 1 se encontram o indice
+escolhido e 0 se nao encontram.
+
+combate_aplicar_limite (55-62)
+Converte PV abaixo de zero em zero e acima do maximo em maximo.
+
+turno_catalogo_magias (65-78) / turno_catalogo_itens (81-94)
+Zeram a quantidade anterior; ignoram vetor nulo ou quantidade nao positiva;
+limitam quantidade ao maximo interno e copiam os registros para catalogos
+estaticos usados na validacao das acoes.
+
+combate_dado_dano_valido (97-101)
+Retorna verdadeiro apenas para d4, d6, d8, d10 e d12.
+
+combate_tipo_dado_magia (104-107) / combate_tipo_dado_item (110-115)
+Escolhem d100 para magia de circulo 4 ou arma lendaria; nos demais casos usam
+d20. O item precisa ser arma e estar marcado lendario para usar d100.
+
+combate_classificar_ataque (118-139)
+Classifica valor rolado conforme o tipo de dado: falha, dano parcial, acerto ou
+critico. Os limites para d100 diferem dos usados nos dados comuns.
+
+combate_base_efeito (142-147)
+Prefere dano_base quando positivo; caso contrario usa valor_base.
+
+combate_rolar_dano (150-163)
+Valida base, quantidade e lados; soma base com os dados rolados. Efeito sem dado
+retorna a base. Retorna erro se a configuracao ultrapassa limites permitidos.
+
+combate_resolver_dano (166-182)
+Traduz resultado de ataque: erro causa zero; parcial reduz o valor calculado;
+acerto aplica valor normal; critico dobra. Devolve erro para resultado invalido.
+
+calcular_dano_basico (185-193)
+Valida dado de dano e devolve resultado da rolagem ou -1 se o dado nao for valido.
+
+calcular_dano_magia (196-209)
+Valida magia e dados, escolhe base/quantidade e dado de ataque, rola e aplica
+classificacao para retornar dano calculado.
+
+calcular_dano_item (212-235)
+Segue o fluxo da magia para item: valida item e dado, escolhe base e tipo de dado,
+rola, classifica e devolve dano.
+
+turno_registrar (238-448)
+Valida historico, combatentes, codigos, origem, alvo, catalogo e capacidade.
+Calcula o efeito conforme origem, tira rolagem quando aplicavel, aplica dano/cura,
+grava codigo do turno, partida, horario, atacante/alvo, valores e PV antes/depois;
+incrementa quantidade e proximo codigo. Falhas retornam sem registrar.
+
+turno_registrar_manual (451-518)
+Valida lista, atacante/alvo e quantidade; registra efeito manual sem rolagem;
+atualiza PV; preenche campos do turno com origem manual e os valores antes/depois.
+
+turno_cancelar (521-584)
+Localiza turno pelo codigo; exige que seja a ultima acao ativa da partida;
+restaura PV anteriores do atacante e alvo respeitando limites; marca o turno
+cancelado e devolve sucesso/falha.
+
+turno_buscar (587-598)
+Percorre historico e retorna indice do codigo ou -1.
+
+turno_origem_nome (601-610), turno_status_nome (613-616),
+turno_resultado_ataque_nome (619-633)
+Convertem enums em textos para exibicao/exportacao; cada default representa
+valor desconhecido ou nao aplicavel.
+
+turno_listar (637-693)
+Percorre turnos da partida, converte data/hora e enums em texto, imprime os
+valores de ataque/efeito/PV. Turnos de outras partidas nao sao exibidos.
+
+turno_salvar (696-712)
+Valida ponteiro e caminho, abre binario, grava a estrutura HistoricoTurnos inteira
+com fwrite, fecha e indica sucesso.
+
+turno_carregar (715-735)
+Abre binario e le sizeof(HistoricoTurnos); depois valida qtd entre zero e
+MAX_TURNOS. Em falha, redefine qtd/proximo_codigo. Nao verifica tamanho exato
+ou versao do arquivo: por isso os relatorios nao leem .dat e usam CSV.
+
+turno_relatorio_txt (738-...)
+Abre arquivo texto, escreve cabecalho CSV, percorre turnos, converte horario e
+origem/status/resultado, escreve campos separados por ponto e virgula e fecha.
+
+
+7. src/criaturas.c - criacao, leitura e edicao de fichas
+========================================================
+
+Comparacao e ordenacao:
+criatura_nome_comparar (31): compara nomes sem diferenciar caixa.
+personagens_mesclar (47): intercala duas faixas pelo nome.
+personagens_merge_sort_rec (73): divide e ordena recursivamente.
+personagens_merge_sort (88): aloca auxiliar, chama ordenacao e libera auxiliar.
+monstros_mesclar (103), monstros_merge_sort_rec (129) e monstros_merge_sort (144)
+fazem as mesmas operacoes para monstros.
+
+Entrada e escolha:
+criatura_ler_int (159): le linha, valida inteiro/faixa e limpa tela.
+criatura_escolher_magias (181): carrega catalogo, ordena indices, remove
+magias indisponiveis e recebe selecoes validas.
+criatura_escolher_itens (265): aplica fluxo equivalente ao catalogo de itens.
+criatura_escolher_recursos (355): combina selecoes de magia/item e respeita
+limites diferentes para personagem e monstro.
+
+Formato e persistencia:
+criatura_token_int (394): valida um token numerico e faixa.
+criatura_registro_escrever (404): escreve uma ficha no formato CSV esperado.
+criatura_salvar (431): abre arquivo em append, grava registro e fecha.
+criatura_ler_registro (453): separa tokens da linha, le nome/PV/quantidades e
+indices de recursos, rejeitando campos extras ou invalidos.
+personagens_carregar (493) e monstros_carregar (542): leem suas fichas, marcam
+vivo=1, respeitam capacidade, ordenam e retornam quantidade ou erro.
+personagens_carregar_completo (591) e monstros_carregar_completo (673): crescem
+vetor dinamicamente para carregar listas maiores que uma capacidade fixa.
+criatura_recursos_reservados (755): identifica indices ja atribuídos e evita
+reutilizacao de recursos conforme regras do modulo.
+personagens_salvar_todos (822) e monstros_salvar_todos (866): gravam listas
+completas para substituir o conteudo persistido.
+personagens_buscar_binaria (910) e monstros_buscar_binaria (932): buscam por
+nome em listas ordenadas.
+
+Edicao e telas:
+criatura_ler_nome_busca (954): solicita nome e valida entrada.
+criatura_adicionar_magia (988) e criatura_adicionar_item (1072): inserem recurso
+se indice, limite e disponibilidade forem validos.
+personagem_atribuir_recursos (1155) e monstro_atribuir_recursos (1245): carregam
+fichas/catalogos e executam edicao para cada tipo.
+criatura_atribuir_recursos (1336): menu que escolhe qual fluxo executar.
+criatura_mostrar_recursos (1352): imprime recursos associados a ficha.
+criaturas_mostrar_informacoes (1391): seleciona e exibe fichas.
+personagem (1472) e monstro (1508): coletam dados da ficha, validam e persistem.
+
+Formato de ficha usado pelos loaders:
+Alfeu,100,0,0 = nome, PV maximo, quantidade de magias, quantidade de itens.
+Ciclope,350,1,0,0 = nome, PV maximo, uma magia de indice 0, nenhum item.
+As fichas persistidas nao guardam PV atual da partida.
+
+
+8. src/relatorios.c - leitura e calculos de relatorios
+======================================================
+
+Rotulos e snapshots:
+relatorio_tipo_nome (62): converte tipo para Jogador/Monstro/desconhecido.
+relatorio_origem_nome (72): converte origem para Basico/Magia/Item/Manual.
+relatorio_origem_codigo (90): converte texto do CSV para enum.
+relatorio_snapshot_ficha (104): busca ultimo snapshot pelo nome e tipo.
+relatorio_pv_atual (141): usa snapshot se existir; senao PV maximo.
+
+Relatorios:
+relatorio_painel (121): imprime total de fichas, itens, magias e sessoes.
+relatorio_censo (152): percorre fichas, soma PV atual/maximo e conta vivos.
+relatorio_risco_ficha (204): imprime abatido ou vida critica com simbolo, texto
+e PV, para que cor nao seja a unica indicacao.
+relatorio_risco (222): verifica cada ficha; abatido se PV zero/inativo; critico
+se pv_atual * 4 <= pv_max.
+relatorio_tipo_combatente (274): associa codigo e partida ao tipo salvo no mapa.
+relatorio_acumulado_obter (291): busca acumulador de codigo+partida; se ausente,
+cria um com nome conhecido ou rotulo generico.
+relatorio_acumulados_criar (329): ignora TURNO_CANCELADO e soma dano causado
+para atacante e dano sofrido para alvo.
+relatorio_acumulado_precede (369): ordena por dano decrescente; empate por
+partida e codigo.
+relatorio_letalidade (380): cria acumulados, ordena e imprime ranking.
+relatorio_data_hora_parse (426): converte dd/mm/aaaa hh:mm:ss para time_t.
+relatorio_sessao_data (454): soma turnos ativos/dano por partida ou filtra por
+data; aloca vetor temporario, ordena partidas e libera memoria.
+relatorio_eficiencia (554): imprime causado, sofrido, saldo e razao; evita
+divisao por zero mostrando razao infinita ou zero.
+relatorio_tipo_indice (600) e relatorio_origem_indice (610): convertem enums em
+indices da matriz.
+relatorio_tabela_cruzada (619): ignora cancelados e datas invalidas, converte
+tm_wday para semana iniciando segunda-feira e conta tipo/origem/dia.
+relatorio_categoria_precede (694): define desempate Jogador, Monstro,
+desconhecido e ordem das origens.
+relatorio_destaque (704): acumula acoes e danos por tipo/origem; escolhe maior
+participacao e maior media de dano com o desempate fixo.
+
+CSV e mapas:
+relatorio_coluna (802): procura nome de coluna entre alternativas.
+relatorio_campo_int (817): converte campo numerico, devolvendo zero se ausente/
+invalido.
+relatorio_dividir_linha (832): divide linha por ponto e virgula.
+relatorio_turno_acrescentar (852): aumenta vetor de turnos e evita duplicata
+partida+codigo quando solicitado.
+relatorio_turnos_arquivo (887): le cabecalho e dados; mapeia nomes antigos e
+novos de coluna; converte data/origem/status; ignora registros invalidos.
+relatorio_turnos_carregar_csv (1016): interface publica; inicializa saidas,
+chama parser e transfere vetor alocado ao chamador.
+relatorio_combatentes_salvar (1037): grava cabecalho e codigo/tipo/PV/nome no
+arquivo lateral sem tocar nos formatos existentes.
+relatorio_mapa_acrescentar (1066): cresce vetor e adiciona mapa de uma partida.
+relatorio_mapa_arquivo (1092): le mapa lateral, valida campos e anexa nomes,
+tipos e PV.
+relatorio_sessoes_carregar (1164): le codigo,estado e valida estados 1/2.
+relatorio_mapas_separar (1237): separa registros internos em vetores de
+Combatente e codigo de partida.
+relatorio_menu_opcao (1266): le opcao em linha, retorna zero em EOF e -1 invalida.
+relatorios_menu (1280): carrega fichas/catalogos, le sessoes, carrega turnos
+CSV e mapas, exibe submenu e chama a funcao escolhida; por fim libera memoria.
+
+
+9. src/main.c - coordenacao principal da aplicacao
+==================================================
+
+Interface:
+terminal_iniciar (19): configura console Windows para UTF-8 e ANSI.
+terminal_limpar (33): limpa/repoe cursor via sequencia ANSI.
+terminal_pausar (40): aguarda Enter e limpa tela.
+ler_int (53): recebe inteiro por scanf, rejeita fora da faixa e descarta resto
+da linha.
+ler_dado_dano (76): repete entrada ate aceitar 0, d4, d6, d8, d10 ou d12.
+
+Preparacao do combate:
+combate_tipo_nome (91): traduz enum em texto.
+combate_ficha_ja_adicionada (97): compara tipo e indice da ficha na lista.
+combate_recursos_validos (111): aplica limites de recursos e valida indices.
+combate_adicionar_ficha (145): valida capacidade, duplicidade, PV e recursos;
+preenche codigo local, nome, tipo, PV e listas de indices.
+combate_iniciativa_ordenar (196): rola d20 e ordena do maior para menor.
+combate_luta_ativa (218): conta lados vivos e verifica se ambos continuam ativos.
+combate_mostrar_vida (237): calcula tamanho/coloracao da barra de PV.
+combate_tela_sessao (262): imprime estado da rodada, combatentes e historico.
+combate_buscar_codigo (300): retorna ponteiro pelo codigo.
+combate_escolher_alvo (314): oferece alvos elegiveis e retorna codigo escolhido.
+
+Acoes:
+combate_usar_item (348): verifica itens do atacante, escolhe item/alvo e registra.
+combate_usar_magia (404): verifica magias, escolhe magia/alvo e registra.
+combate_incluir_personagem (440): carrega selecao de ficha de jogador.
+combate_incluir_monstro (474): carrega selecao de ficha de monstro.
+
+combate_salvar_historico (506): cria caminhos por codigo de partida; salva .dat,
+exporta .txt e grava combatentes_<codigo>.txt; imprime resultado de cada gravacao.
+combate_jogar (538): inicializa vetores, carrega catalogos/fichas, prepara lista,
+registra sessao, executa comandos, finaliza se alguem vencer e salva ao sair.
+Comandos b/i/m chamam ataque basico/item/magia; dano/cura registram alteracao
+manual; d rola d20; q encerra.
+
+main (783):
+Inicializa terminal e semente aleatoria; imprime menu; chama personagem/monstro,
+criacao de catalogos, informacoes, combate, listagem de sessoes ou relatorios
+conforme opcao; encerra pela opcao 6.
+As sequencias de printf dentro dos cases apenas exibem prompts e escolhas; scanf
+ou ler_int capturam valores, switch encaminha a acao e free libera vetores.
+
+
+10. Arquivos de apoio
+=====================
+
+tests/teste_dados.c:
+terminal_iniciar (11) prepara console de teste; ler_int (25) substitui entrada
+interativa; main (41) executa verificacoes de dados.
+
+tests/teste_turno.c:
+ler_int (8) e apoio interativo; dano_confere_rolagem (25) compara resultado,
+dado e intervalo de dano; testar_itens_compatibilidade_csv (62) escreve CSV
+temporario, testa loader e remove temporario; main (86) cria combate controlado,
+registra/cancela turnos, valida efeitos e testa salvar/carregar/exportar.
+
+tests/teste_relatorios.c:
+terminal_limpar (7) e ler_int (12) sao stubs necessarios ao link do modulo;
+main (20) carrega turnos.txt e turnos_3.txt, captura relatorios, verifica os
+totais calculados e testa persistencia de um mapa lateral temporario.
+
+Makefile:
+SRC inclui src/relatorios.c no executavel; TEST_RELATORIOS_SRC monta o teste;
+teste_relatorios compila esse alvo. README.md documenta a opcao 7 e os dados
+persistidos. Os arquivos .h declaram interfaces; nao possuem corpos de funcoes.
